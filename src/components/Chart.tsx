@@ -4,14 +4,13 @@ import {
   buildRows,
   clock,
   goalLabel,
-  neededPace,
-  UNIT_KM,
-  UNIT_NAME,
+  neededNote,
+  rowLabel,
+  UNITS,
   type Distance,
   type Row,
   type Unit,
 } from '../lib/pace'
-import type { Anchor } from '../lib/store'
 import { Chevron } from './icons'
 import { RowDetails } from './RowDetails'
 
@@ -20,9 +19,18 @@ const GOAL_LINE_AT = 0.4
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** A row of the table on screen, and how far its top edge sits below the top of the table. */
+export interface Position {
+  value: number
+  y: number
+}
+
 export interface ChartHandle {
-  /** The row to hold still while the table changes: the open one if you can see it, else the top one. */
-  capture(): Anchor | null
+  /**
+   * The row to hold still while the table changes: the open one if you can see it, else the top one.
+   * Null if you have not moved since the table was put in place, so what it was placed by still holds.
+   */
+  capture(): Position | null
 }
 
 interface Props {
@@ -32,19 +40,19 @@ interface Props {
   others: readonly Distance[]
   open: number | null
   /** Read when a table first appears, to put you back where you were. */
-  getAnchor: () => Anchor | null
-  onAnchor: (anchor: Anchor) => void
-  onOpen: (pace: number | null) => void
+  getAnchor: () => Position | null
+  onAnchor: (at: Position) => void
+  onOpen: (value: number | null) => void
 }
 
 export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, onOpen }: Props) {
   const rows = useMemo(() => buildRows(distance, unit), [distance, unit])
-  const goals = useMemo(() => rows.flatMap((r) => (r.goal === null ? [] : [{ time: r.goal, pace: r.pace }])), [rows])
-  const first = rows[0]!.pace
+  const goals = useMemo(() => rows.flatMap((r) => r.goals.map((time) => ({ time, value: r.value }))), [rows])
+  const first = rows[0]!.value
 
   const scroller = useRef<HTMLElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const held = useRef<Anchor | null>(null)
+  const held = useRef<Position | null>(null)
   const jumpedTo = useRef<number | null>(null)
   /** Scroll position set by restoring a place, so it is not mistaken for you scrolling. */
   const restoredTo = useRef<number | null>(null)
@@ -52,33 +60,39 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
   const [tabStop, setTabStop] = useState(open ?? first)
 
   const top = () => scroller.current!.getBoundingClientRect().top
-  const rowAt = useCallback((pace: number) => list.current!.children[pace - first] as HTMLElement, [first])
-  const yOf = useCallback((pace: number) => rowAt(pace).getBoundingClientRect().top - top(), [rowAt])
+  // Values are consecutive, rising for paces and falling for speeds.
+  const rowAt = useCallback((value: number) => list.current!.children[Math.abs(value - first)] as HTMLElement, [first])
+  const yOf = useCallback((value: number) => rowAt(value).getBoundingClientRect().top - top(), [rowAt])
   const hold = useCallback(
-    (a: Anchor) => {
-      scroller.current!.scrollTop += yOf(a.pace) - a.y
+    (at: Position) => {
+      scroller.current!.scrollTop += yOf(at.value) - at.y
     },
     [yOf],
   )
+  const lineOf = useCallback(
+    (goal: { time: number; value: number }) => rowAt(goal.value).querySelector<HTMLElement>(`[data-goal="${goal.time}"]`)!,
+    [rowAt],
+  )
 
-  const topRow = useCallback((): Anchor => {
+  const topRow = useCallback((): Position => {
     let [lo, hi] = [0, rows.length - 1]
     while (lo < hi) {
       const mid = (lo + hi) >> 1
-      if (rowAt(first + mid).getBoundingClientRect().bottom - top() > 0.5) hi = mid
+      if (rowAt(rows[mid]!.value).getBoundingClientRect().bottom - top() > 0.5) hi = mid
       else lo = mid + 1
     }
-    return { pace: first + lo, y: yOf(first + lo) }
-  }, [first, rowAt, rows, yOf])
+    const { value } = rows[lo]!
+    return { value, y: yOf(value) }
+  }, [rowAt, rows, yOf])
 
   useImperativeHandle(ref, () => ({
     capture() {
-      if (!list.current) return null
-      if (open !== null) {
+      const moved = restoredTo.current === null
+      if (open !== null && (moved || getAnchor()?.value !== open)) {
         const y = yOf(open)
-        if (y >= 0 && y < scroller.current!.clientHeight) return { pace: open, y }
+        if (y >= 0 && y < scroller.current!.clientHeight) return { value: open, y }
       }
-      return topRow()
+      return moved ? topRow() : null
     },
   }))
 
@@ -86,7 +100,7 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
   const findGoal = useCallback(() => {
     if (jumpedTo.current !== null) return setGoal(jumpedTo.current)
     const target = scroller.current!.clientHeight * GOAL_LINE_AT
-    const lineY = (i: number) => rowAt(goals[i]!.pace).getBoundingClientRect().bottom - top()
+    const lineY = (i: number) => lineOf(goals[i]!).getBoundingClientRect().top - top()
     let [lo, hi] = [0, goals.length - 1]
     while (lo < hi) {
       const mid = (lo + hi) >> 1
@@ -95,7 +109,7 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
     }
     const before = lo > 0 && target - lineY(lo - 1) < lineY(lo) - target
     setGoal(goals[before ? lo - 1 : lo]!.time)
-  }, [goals, rowAt])
+  }, [goals, lineOf])
 
   // Put a table back where it was left.
   useLayoutEffect(() => {
@@ -104,7 +118,7 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
     if (anchor) hold(anchor)
     else scroller.current!.scrollTop = 0
     restoredTo.current = scroller.current!.scrollTop
-    setTabStop(open ?? topRow().pace)
+    setTabStop(open ?? topRow().value)
     findGoal()
     // Only when the table itself changes. Opening a row is handled below.
   }, [rows])
@@ -112,12 +126,12 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
   // Keep the tapped row still while another one above it closes, then make room for its details.
   useLayoutEffect(() => {
     if (!held.current) return
-    const { pace } = held.current
+    const { value } = held.current
     hold(held.current)
     held.current = null
-    if (open !== pace) return
-    const overflow = rowAt(pace).getBoundingClientRect().bottom - top() - scroller.current!.clientHeight
-    const y = yOf(pace)
+    if (open !== value) return
+    const overflow = rowAt(value).getBoundingClientRect().bottom - top() - scroller.current!.clientHeight
+    const y = yOf(value)
     // A row half hidden at the top comes down into view. Otherwise move up only as far as needed.
     const room = y < 0 ? y : Math.max(0, Math.min(overflow, y))
     if (room !== 0) scroller.current!.scrollBy({ top: room, behavior: reducedMotion() ? 'auto' : 'smooth' })
@@ -136,7 +150,7 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
       findGoal()
       clearTimeout(settle)
       settle = window.setTimeout(() => {
-        if (!list.current?.contains(document.activeElement)) setTabStop(topRow().pace)
+        if (!list.current?.contains(document.activeElement)) setTabStop(topRow().value)
       }, 150)
     }
     const onScroll = () => {
@@ -160,10 +174,10 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
   }, [findGoal, onAnchor, topRow])
 
   const toggle = useCallback(
-    (pace: number) => {
-      held.current = { pace, y: yOf(pace) }
-      setTabStop(pace)
-      onOpen(pace === open ? null : pace)
+    (value: number) => {
+      held.current = { value, y: yOf(value) }
+      setTabStop(value)
+      onOpen(value === open ? null : value)
     },
     [onOpen, open, yOf],
   )
@@ -172,15 +186,15 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
   useLayoutEffect(() => {
     latestToggle.current = toggle
   })
-  const onToggle = useCallback((pace: number) => latestToggle.current(pace), [])
+  const onToggle = useCallback((value: number) => latestToggle.current(value), [])
 
-  const jump = (time: number, pace: number) => {
-    const line = rowAt(pace).querySelector<HTMLElement>('.goal-line')!
+  const jump = (goal: { time: number; value: number }) => {
+    const line = lineOf(goal)
     const el = scroller.current!
-    jumpedTo.current = time
+    jumpedTo.current = goal.time
     el.scrollTop += line.getBoundingClientRect().top - top() - el.clientHeight * GOAL_LINE_AT
-    setGoal(time)
-    setTabStop(pace)
+    setGoal(goal.time)
+    setTabStop(goal.value)
     if (!reducedMotion())
       line.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], {
         duration: 420,
@@ -193,7 +207,7 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
     const step = { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page, Home: -Infinity, End: Infinity }[e.key]
     if (step === undefined || !(e.target instanceof HTMLElement) || !e.target.matches('.row')) return
     e.preventDefault()
-    const next = Math.min(rows.length - 1, Math.max(0, tabStop - first + step)) + first
+    const next = rows[Math.min(rows.length - 1, Math.max(0, Math.abs(tabStop - first) + step))]!.value
     setTabStop(next)
     rowAt(next).querySelector<HTMLElement>('.row')!.focus()
   }
@@ -202,18 +216,18 @@ export function Chart({ ref, distance, unit, others, open, getAnchor, onAnchor, 
     <>
       <div className="columns">
         <span>Finish, rounded up</span>
-        <span>Exact pace {UNIT_NAME[unit]}</span>
+        <span>{UNITS[unit].speed ? `Exact speed in ${UNITS[unit].name}` : `Exact pace ${UNITS[unit].name}`}</span>
       </div>
-      <main ref={scroller} aria-label={`${distance.name} paces`}>
+      <main ref={scroller} aria-label={`${distance.name} ${UNITS[unit].speed ? 'speeds' : 'paces'}`}>
         <ul ref={list} onKeyDown={onKeyDown}>
           {rows.map((row) => (
             <Lane
-              key={row.pace}
+              key={row.value}
               row={row}
               distance={distance}
               unit={unit}
-              others={row.pace === open ? others : null}
-              tabbable={row.pace === tabStop}
+              others={row.value === open ? others : null}
+              tabbable={row.value === tabStop}
               onToggle={onToggle}
             />
           ))}
@@ -231,11 +245,11 @@ interface LaneProps {
   /** The distances to compare with when this row is open, else null. */
   others: readonly Distance[] | null
   tabbable: boolean
-  onToggle: (pace: number) => void
+  onToggle: (value: number) => void
 }
 
 const Lane = memo(function Lane({ row, distance, unit, others, tabbable, onToggle }: LaneProps) {
-  const id = `details-${row.pace}`
+  const id = `details-${row.value}`
   return (
     <li>
       <button
@@ -244,33 +258,31 @@ const Lane = memo(function Lane({ row, distance, unit, others, tabbable, onToggl
         aria-expanded={others !== null}
         aria-controls={others ? id : undefined}
         tabIndex={tabbable ? 0 : -1}
-        onClick={() => onToggle(row.pace)}
+        onClick={() => onToggle(row.value)}
       >
         <span className="finish">{clock(row.shown)}</span>
         <span className="pace">
-          {clock(row.pace)}
-          <span className="visually-hidden"> {UNIT_NAME[unit]}</span>
+          {rowLabel({ unit, value: row.value })}
+          <span className="visually-hidden"> {UNITS[unit].name}</span>
         </span>
         <Chevron />
       </button>
-      {others && <RowDetails id={id} pace={row.pace} unit={unit} distance={distance} others={others} />}
-      {row.goal !== null && (
-        <div className="goal-line">
-          <b>{clock(row.goal)}</b>
-          <span>
-            needs {neededPace((row.goal * UNIT_KM[unit]) / distance.km)}
-          </span>
+      {others && <RowDetails id={id} value={row.value} unit={unit} distance={distance} others={others} />}
+      {row.goals.map((goal) => (
+        <div className="goal-line" key={goal} data-goal={goal}>
+          <b>{clock(goal)}</b>
+          <span>needs {neededNote(goal / distance.km, unit)}</span>
         </div>
-      )}
+      ))}
     </li>
   )
 })
 
 interface JumpStripProps {
   distance: Distance
-  goals: readonly { time: number; pace: number }[]
+  goals: readonly { time: number; value: number }[]
   current: number | null
-  onJump: (time: number, pace: number) => void
+  onJump: (goal: { time: number; value: number }) => void
 }
 
 function JumpStrip({ distance, goals, current, onJump }: JumpStripProps) {
@@ -289,7 +301,7 @@ function JumpStrip({ distance, goals, current, onJump }: JumpStripProps) {
           type="button"
           key={g.time}
           aria-current={g.time === current || undefined}
-          onClick={() => onJump(g.time, g.pace)}
+          onClick={() => onJump(g)}
         >
           {goalLabel(g.time, distance)}
         </button>

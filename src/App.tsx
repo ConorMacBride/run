@@ -1,24 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Chart, type ChartHandle } from './components/Chart'
+import { Chart, type ChartHandle, type Position } from './components/Chart'
 import { Chevron, Sliders } from './components/icons'
 import { Settings } from './components/Settings'
-import { DISTANCES, distanceById, type DistanceId, type Unit } from './lib/pace'
-import {
-  load,
-  nearestEnabled,
-  save,
-  switchUnit,
-  type Anchor,
-  type Place,
-  type Saved,
-  type UnitSwitch,
-} from './lib/store'
+import { followLink, parseLink } from './lib/link'
+import { DISTANCES, distanceById, nearestRow, UNIT_IDS, UNITS, type DistanceId } from './lib/pace'
+import { load, nearestEnabled, save, type Anchor, type Place, type Saved } from './lib/store'
 
 const NOWHERE: Place = { open: null, anchor: null }
-const UNITS: { unit: Unit; label: string }[] = [
-  { unit: 'km', label: 'min/km' },
-  { unit: 'mi', label: 'min/mi' },
-]
+
+/** Opens on the linked row if the address has one, and otherwise where you left off. */
+function start(): Saved {
+  const link = parseLink(location.hash)
+  return link ? followLink(load(), link) : load()
+}
+
+/** Without its #, a refresh keeps what you have done since instead of going back to the link. */
+const clearHash = () => history.replaceState(history.state, '', location.pathname + location.search)
 
 /** The settings page is a hash route, so the phone's own back button leaves it. */
 function useSettingsRoute() {
@@ -35,14 +32,14 @@ function useSettingsRoute() {
   }, [])
   const back = () => {
     if (openedHere.current) return history.back()
-    history.replaceState(null, '', location.pathname + location.search)
+    clearHash()
     setShowing(false)
   }
   return { showing, back }
 }
 
 export function App() {
-  const [saved, setSaved] = useState(load)
+  const [saved, setSaved] = useState(start)
   const { showing: inSettings, back } = useSettingsRoute()
   const { unit, enabled, places } = saved
   const distance = distanceById(saved.distance)
@@ -52,7 +49,7 @@ export function App() {
   )
 
   // Scroll positions change on every frame, so they live outside React state.
-  // A distance is only in here once you have scrolled it since the last unit switch.
+  // A distance is only in here once you have moved in it.
   const anchors = useRef<Partial<Record<DistanceId, Anchor>>>({})
   const chart = useRef<ChartHandle>(null)
   const latest = useRef(saved)
@@ -95,29 +92,49 @@ export function App() {
     wasInSettings.current = inSettings
   }, [inSettings])
 
-  const onAnchor = useCallback((anchor: Anchor) => {
-    anchors.current[latest.current.distance] = anchor
+  // A link can also arrive while the app is open. The new key puts the table in its place.
+  const [arrivals, setArrivals] = useState(0)
+  useEffect(() => {
+    const arrive = () => {
+      const link = parseLink(location.hash)
+      if (!link) return
+      clearHash()
+      delete anchors.current[link.distance]
+      setSaved((s) => followLink(s, link))
+      setArrivals((n) => n + 1)
+    }
+    if (parseLink(location.hash)) clearHash()
+    addEventListener('hashchange', arrive)
+    return () => removeEventListener('hashchange', arrive)
+  }, [])
+
+  const onAnchor = useCallback((at: Position) => {
+    anchors.current[latest.current.distance] = { unit: latest.current.unit, ...at }
     clearTimeout(timer.current)
     timer.current = window.setTimeout(store, 200)
   }, [store])
-  const getAnchor = () => anchors.current[saved.distance] ?? places[saved.distance]?.anchor ?? null
+  const place = places[distance.id] ?? NOWHERE
+  const open = place.open && nearestRow(place.open, unit, distance)
+  const getAnchor = () => {
+    const anchor = anchors.current[distance.id] ?? place.anchor
+    return anchor && { value: nearestRow(anchor, unit, distance), y: anchor.y }
+  }
 
-  const onOpen = useCallback((open: number | null) => {
-    setSaved((s) => ({ ...s, places: { ...s.places, [s.distance]: { ...(s.places[s.distance] ?? NOWHERE), open } } }))
+  const onOpen = useCallback((value: number | null) => {
+    setSaved((s) => {
+      const spot = value === null ? null : { unit: s.unit, value }
+      return { ...s, places: { ...s.places, [s.distance]: { ...(s.places[s.distance] ?? NOWHERE), open: spot } } }
+    })
   }, [])
 
-  const lastSwitch = useRef<UnitSwitch | null>(null)
-  const changeUnit = (next: Unit) => {
-    if (next === unit) return
-    const moved = (id: DistanceId) => anchors.current[id] !== undefined
-    const current: Saved['places'] = { ...places }
-    for (const d of DISTANCES) {
-      const anchor = d.id === distance.id ? chart.current?.capture() : anchors.current[d.id]
-      if (anchor) current[d.id] = { ...(places[d.id] ?? NOWHERE), anchor }
+  /** Changes the table, first noting which row to hold still when this one is next shown. */
+  const show = (change: Partial<Pick<Saved, 'unit' | 'distance'>>) => {
+    const at = chart.current?.capture()
+    if (at) {
+      const spot = at.value === open && place.open ? place.open : { unit, value: at.value }
+      anchors.current[distance.id] = { ...spot, y: at.y }
     }
-    lastSwitch.current = switchUnit(current, unit, next, lastSwitch.current, moved)
-    anchors.current = {}
-    setSaved({ ...saved, unit: next, places: lastSwitch.current.after })
+    setSaved({ ...saved, ...change })
   }
 
   const toggleDistance = (id: DistanceId) => {
@@ -142,23 +159,32 @@ export function App() {
     <div className="app">
       <header>
         <h1>{distance.name}</h1>
-        <div className="units" role="group" aria-label="Pace unit">
-          {UNITS.map((u) => (
-            <button type="button" key={u.unit} aria-pressed={u.unit === unit} onClick={() => changeUnit(u.unit)}>
-              {u.label}
-            </button>
-          ))}
+        <div className="tools">
+          <div className="units" role="group" aria-label="Unit">
+            {UNIT_IDS.map((u) => (
+              <button
+                type="button"
+                key={u}
+                aria-pressed={u === unit}
+                aria-label={UNITS[u].speed ? undefined : `min${UNITS[u].label}`}
+                onClick={() => show({ unit: u })}
+              >
+                {UNITS[u].label}
+              </button>
+            ))}
+          </div>
+          <a ref={settingsLink} className="icon-button" href="#settings" aria-label="Settings">
+            <Sliders />
+          </a>
         </div>
-        <a ref={settingsLink} className="icon-button" href="#settings" aria-label="Settings">
-          <Sliders />
-        </a>
       </header>
       <Chart
+        key={arrivals}
         ref={chart}
         distance={distance}
         unit={unit}
         others={others}
-        open={places[distance.id]?.open ?? null}
+        open={open}
         getAnchor={getAnchor}
         onAnchor={onAnchor}
         onOpen={onOpen}
@@ -167,7 +193,7 @@ export function App() {
         <DistanceTabs
           enabled={enabled}
           current={distance.id}
-          onSelect={(id) => setSaved({ ...saved, distance: id })}
+          onSelect={(id) => show({ distance: id })}
         />
       )}
     </div>

@@ -9,11 +9,11 @@ related_targets: ["src/components/Chart.tsx","src/components/Settings.tsx"]
 
 - **Mode:** Operate. **Scope:** the whole app: chart, opened row, settings page.
 - **Audience and job:** the owner, a runner with a phone in one hand, finding the pace a goal finish time needs without typing.
-- **Proof:** exact arithmetic. One row per 1 sec of pace per unit; exact figures to two decimals in an opened row.
-- **States:** closed, opened (one at a time), jumped to a round time, first visit, returning visit, only one distance on, storage unavailable.
+- **Proof:** exact arithmetic. One row per 1 sec of pace, or 0.1 of speed; exact figures to two decimals in an opened row.
+- **States:** closed, opened (one at a time), jumped to a round time, first visit, returning visit, opened from a shared link, only one distance on, storage unavailable.
 - **Remembers:** distance, unit, enabled distances, and the open row and scroll position per distance.
 - **Constraints:** plain ground with a little colour; light and dark follow the device, no switch in the app; no long scrolling to find a time; phone first, centred column on desktop; WCAG AA.
-- **Rounding:** list pace is exact; finish times round up to the next second; needed and estimated paces round down to a tenth.
+- **Rounding:** list pace is exact; finish times round up to the next second; needed and estimated paces round down to a tenth, speeds up to the next 0.01, and treadmill settings up to the next 0.1.
 - **PB estimate:** Riegel, T2 = T1 x (D2 / D1)^1.06, always labelled an estimate, with the marathon caveat.
 - **Distances:** 5K, 10K, half and marathon on; 1 mile, 3K, 15K, 10 miles and 50K off. At least one stays on.
 - **Out:** splits, custom distances, accounts, track distances, theme switch.

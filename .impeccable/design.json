@@ -393,8 +393,8 @@
       "name": "Unit switch",
       "kind": "button",
       "refersTo": "unit-switch",
-      "description": "Switches pace between kilometres and miles.",
-      "html": "<div class=\"ds-units\" role=\"group\" aria-label=\"Pace unit\"><button type=\"button\" aria-pressed=\"true\">min/km</button><button type=\"button\" aria-pressed=\"false\">min/mi</button></div>",
+      "description": "Switches the table between pace per km, pace per mile, km/h and mph.",
+      "html": "<div class=\"ds-units\" role=\"group\" aria-label=\"Unit\"><button type=\"button\" aria-pressed=\"true\" aria-label=\"min/km\">/km</button><button type=\"button\" aria-pressed=\"false\" aria-label=\"min/mi\">/mi</button><button type=\"button\" aria-pressed=\"false\">km/h</button><button type=\"button\" aria-pressed=\"false\">mph</button></div>",
       "css": ".ds-units { display: inline-flex; border: 2px solid var(--ink); border-radius: 6px; } .ds-units button { font: 600 1rem/1.4 'Archivo Variable', sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: none; border: 0; cursor: pointer; box-sizing: border-box; min-height: 2.5rem; padding: 0 0.5rem; font-size: 0.8125rem; } .ds-units [aria-pressed='true'] { background: var(--ink); color: var(--ground); } @media (hover: hover) { .ds-units [aria-pressed='false']:hover { background: var(--raised); } } .ds-units button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }"
     },
     {
@@ -424,7 +424,7 @@
   ],
   "narrative": {
     "northStar": "The Painted Lane",
-    "overview": "A pace table drawn like a running track. Each second of pace is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.\n\nThe ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.\n\nMotion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides. With reduced motion on, all of them are removed and scrolling is instant.",
+    "overview": "A pace table drawn like a running track. Each second of pace, or 0.1 of speed, is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.\n\nThe ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.\n\nMotion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides. With reduced motion on, all of them are removed and scrolling is instant.",
     "keyCharacteristics": [
       "Full-width lanes with 2px lines, finish time on the left and pace on the right.",
       "Pace is the largest text on the screen.",

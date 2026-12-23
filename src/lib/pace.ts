@@ -1,7 +1,34 @@
-/** Kilometres in one of the unit that paces are given in. */
-export const UNIT_KM = { km: 1, mi: 1.609344 } as const
-export type Unit = keyof typeof UNIT_KM
-export const UNIT_NAME: Record<Unit, string> = { km: 'per km', mi: 'per mile' }
+export const MILE_KM = 1.609344
+
+export type Unit = 'km' | 'mi' | 'kmh' | 'mph'
+
+interface UnitInfo {
+  /** Where space is short: the unit switch and the exact figures. */
+  label: string
+  /** In words. */
+  name: string
+  /** Kilometres in the kilometre or mile it is based on. */
+  km: number
+  /** Speeds go up as finish times come down. Paces do the opposite. */
+  speed: boolean
+}
+
+export const UNITS: Record<Unit, UnitInfo> = {
+  km: { label: '/km', name: 'per km', km: 1, speed: false },
+  mi: { label: '/mi', name: 'per mile', km: MILE_KM, speed: false },
+  kmh: { label: 'km/h', name: 'km/h', km: 1, speed: true },
+  mph: { label: 'mph', name: 'mph', km: MILE_KM, speed: true },
+}
+export const UNIT_IDS = Object.keys(UNITS) as Unit[]
+
+/**
+ * A row, named by the unit it was picked in. The value is whole seconds for a pace, and tenths
+ * for a speed (129 is 12.9 km/h), so it is always a whole number.
+ */
+export interface Spot {
+  unit: Unit
+  value: number
+}
 
 export type DistanceId = '1mi' | '3k' | '5k' | '10k' | '15k' | '10mi' | 'half' | 'marathon' | '50k'
 
@@ -22,12 +49,12 @@ const min = (minutes: number) => minutes * 60
 
 /** Distances off by default run from about 3:00 to 8:30 per km. */
 export const DISTANCES: readonly Distance[] = [
-  { id: '1mi', name: '1 mile', tab: '1 mile', km: UNIT_KM.mi, from: 285, to: 825, goalStep: 15 },
+  { id: '1mi', name: '1 mile', tab: '1 mile', km: MILE_KM, from: 285, to: 825, goalStep: 15 },
   { id: '3k', name: '3K', tab: '3K', km: 3, from: min(9), to: min(25.5), goalStep: 30 },
   { id: '5k', name: '5K', tab: '5K', km: 5, from: min(15), to: min(40), goalStep: min(1) },
   { id: '10k', name: '10K', tab: '10K', km: 10, from: min(30), to: min(80), goalStep: min(2) },
   { id: '15k', name: '15K', tab: '15K', km: 15, from: min(44), to: min(128), goalStep: min(2) },
-  { id: '10mi', name: '10 miles', tab: '10 miles', km: 10 * UNIT_KM.mi, from: min(48), to: min(138), goalStep: min(2) },
+  { id: '10mi', name: '10 miles', tab: '10 miles', km: 10 * MILE_KM, from: min(48), to: min(138), goalStep: min(2) },
   { id: 'half', name: 'Half marathon', tab: 'Half', km: 21.0975, from: min(70), to: min(180), goalStep: min(5) },
   { id: 'marathon', name: 'Marathon', tab: 'Marathon', km: 42.195, from: min(150), to: min(360), goalStep: min(10) },
   { id: '50k', name: '50K', tab: '50K', km: 50, from: min(150), to: min(430), goalStep: min(10) },
@@ -38,14 +65,22 @@ export const distanceById = (id: DistanceId) => DISTANCES.find((d) => d.id === i
 /** Whole hundredths of a second, which also clears floating point dust. */
 const hundredths = (seconds: number) => Math.round(seconds * 100)
 
-/** Exact finish time, in seconds, for a pace held over a distance. */
-export const finishTime = (pace: number, unit: Unit, km: number) => (pace * km) / UNIT_KM[unit]
+/** Exact finish time, in seconds, for a row's pace or speed held over a distance. */
+export const finishTime = ({ unit, value }: Spot, km: number) =>
+  UNITS[unit].speed ? (36000 * km) / (value * UNITS[unit].km) : (value * km) / UNITS[unit].km
+
+/** Seconds per km given as a pace in seconds, or as a speed, in the unit asked for. */
+export const inUnit = (secondsPerKm: number, unit: Unit) =>
+  UNITS[unit].speed ? 3600 / (secondsPerKm * UNITS[unit].km) : secondsPerKm * UNITS[unit].km
 
 /** Finish times round up to the next whole second, as official road results do. */
 export const roundUp = (seconds: number) => Math.ceil(hundredths(seconds) / 100)
 
 /** Paces you need round down to a tenth, so running the pace shown always meets the time. */
 export const roundDownTenth = (seconds: number) => Math.floor(seconds * 10 + 1e-6) / 10
+
+/** Speeds you need round up instead, for the same reason. */
+export const roundUpSpeed = (speed: number, places: 1 | 2) => Math.ceil(speed * 10 ** places - 1e-6) / 10 ** places
 
 /** Riegel's formula: the time worth the same as `seconds` over `fromKm`, raced over `toKm`. */
 export const riegel = (seconds: number, fromKm: number, toKm: number) => seconds * (toKm / fromKm) ** 1.06
@@ -81,55 +116,76 @@ export function goalLabel(seconds: number, distance: Distance): string {
   return distance.from >= 3600 ? clock(seconds).slice(0, -3) : clock(seconds)
 }
 
-/** "4:58.6, rounded down", or "5:00.0 exactly" when there is nothing to round. */
-export const neededPace = (seconds: number) =>
-  clockTenth(seconds) + (seconds - roundDownTenth(seconds) < 1e-6 ? ' exactly' : ', rounded down')
+/** A row's own figure, which is exact: "4:58" or "12.9". */
+export const rowLabel = ({ unit, value }: Spot) => (UNITS[unit].speed ? (value / 10).toFixed(1) : clock(value))
+
+/** A pace or speed to 0.01, split so the decimals can be dimmed. */
+export function exactRate(secondsPerKm: number, unit: Unit): [whole: string, fraction: string] {
+  const rate = inUnit(secondsPerKm, unit)
+  if (!UNITS[unit].speed) return exactParts(rate)
+  const [whole, fraction] = rate.toFixed(2).split('.')
+  return [whole!, `.${fraction}`]
+}
+
+/** The pace or speed that a time needs, rounded so that running it always meets the time. */
+export const neededRate = (secondsPerKm: number, unit: Unit) => {
+  const rate = inUnit(secondsPerKm, unit)
+  return UNITS[unit].speed ? roundUpSpeed(rate, 2).toFixed(2) : clockTenth(rate)
+}
+
+/** "4:58.6, rounded down", "12.06, rounded up", or "5:00.0 exactly" when there is nothing to round. */
+export function neededNote(secondsPerKm: number, unit: Unit): string {
+  const rate = inUnit(secondsPerKm, unit)
+  const { speed } = UNITS[unit]
+  const exact = Math.abs((speed ? roundUpSpeed(rate, 2) : roundDownTenth(rate)) - rate) < 1e-6
+  return neededRate(secondsPerKm, unit) + (exact ? ' exactly' : speed ? ', rounded up' : ', rounded down')
+}
 
 export interface Row {
-  /** Whole seconds per unit. Exact, never rounded. */
-  pace: number
+  value: number
   /** Finish time as shown, rounded up. */
   shown: number
-  /** A round time that falls between this row and the next one. */
-  goal: number | null
+  /** Round times that fall between this row and the next one. Speeds are far enough apart for two. */
+  goals: number[]
 }
 
-export interface PaceRange {
-  first: number
-  last: number
-}
-
-/** The paces listed for a distance: one per second, wide enough to include both end times. */
-export function paceRange(distance: Distance, unit: Unit): PaceRange {
-  const covering = (u: Unit) => ({
-    first: Math.floor((distance.from * UNIT_KM[u]) / distance.km + 1e-6),
-    last: Math.ceil((distance.to * UNIT_KM[u]) / distance.km - 1e-6),
-  })
-  const km = covering('km')
-  if (unit === 'km') return km
-  // Mile rows are closer together, so include one for every km row at both ends.
-  const mi = covering('mi')
-  return {
-    first: Math.min(mi.first, Math.round(km.first * UNIT_KM.mi)),
-    last: Math.max(mi.last, Math.round(km.last * UNIT_KM.mi)),
+/** The first and last rows for a distance, fastest first, wide enough to include both end times. */
+export function rowRange(distance: Distance, unit: Unit): { first: number; last: number } {
+  const { km, speed } = UNITS[unit]
+  if (speed) {
+    const tenths = (seconds: number) => (36000 * distance.km) / (seconds * km)
+    return { first: Math.ceil(tenths(distance.from) - 1e-6), last: Math.floor(tenths(distance.to) + 1e-6) }
   }
+  const pace = (seconds: number) => (seconds * km) / distance.km
+  return { first: Math.floor(pace(distance.from) + 1e-6), last: Math.ceil(pace(distance.to) - 1e-6) }
 }
 
 export function buildRows(distance: Distance, unit: Unit): Row[] {
-  const { first, last } = paceRange(distance, unit)
-  const shownAt = (pace: number) => roundUp(finishTime(pace, unit, distance.km))
+  const { first, last } = rowRange(distance, unit)
+  const step = Math.sign(last - first)
+  const shownAt = (value: number) => roundUp(finishTime({ unit, value }, distance.km))
   const rows: Row[] = []
-  for (let pace = first; pace <= last; pace++) {
-    const shown = shownAt(pace)
-    const goal = Math.floor((shownAt(pace + 1) - 1) / distance.goalStep) * distance.goalStep
-    const inTable = goal >= distance.from && goal <= distance.to
-    rows.push({ pace, shown, goal: goal >= shown && inTable ? goal : null })
+  for (let value = first; value !== last + step; value += step) {
+    const shown = shownAt(value)
+    const next = shownAt(value + step)
+    const goals = []
+    for (let g = Math.ceil(shown / distance.goalStep) * distance.goalStep; g < next; g += distance.goalStep)
+      if (g >= distance.from && g <= distance.to) goals.push(g)
+    rows.push({ value, shown, goals })
   }
   return rows
 }
 
-/** The nearest listed pace in another unit, so switching unit keeps you at the same finish time. */
-export function convertPace(pace: number, from: Unit, to: Unit, distance: Distance): number {
-  const { first, last } = paceRange(distance, to)
-  return Math.min(last, Math.max(first, Math.round((pace * UNIT_KM[to]) / UNIT_KM[from])))
+export function isListed({ unit, value }: Spot, distance: Distance): boolean {
+  const { first, last } = rowRange(distance, unit)
+  return Number.isInteger(value) && value >= Math.min(first, last) && value <= Math.max(first, last)
+}
+
+/** The row closest to a spot in the unit on screen. In its own unit that is the spot itself. */
+export function nearestRow(spot: Spot, unit: Unit, distance: Distance): number {
+  if (spot.unit === unit) return spot.value
+  const { first, last } = rowRange(distance, unit)
+  const rate = inUnit(finishTime(spot, 1), unit)
+  const value = Math.round(UNITS[unit].speed ? rate * 10 : rate)
+  return Math.min(Math.max(first, last), Math.max(Math.min(first, last), value))
 }

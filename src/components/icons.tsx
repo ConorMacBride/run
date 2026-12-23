@@ -19,6 +19,12 @@ export const Back = () => (
   </svg>
 )
 
+export const Share = () => (
+  <svg viewBox="0 0 24 24" {...stroke}>
+    <path d="M12 15V3M7.5 7 12 2.5 16.5 7M8 11H5v10h14V11h-3" />
+  </svg>
+)
+
 export const Sliders = () => (
   <svg viewBox="0 0 24 24" {...stroke}>
     <path d="M3 8h9M18 8h3M3 16h3M12 16h9" />

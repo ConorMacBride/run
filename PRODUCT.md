@@ -16,7 +16,7 @@ One user: the owner, a runner who wants to know the pace a goal finish time need
 
 ## Product Purpose
 
-Shows the running pace needed to finish a road race in a given time. The user picks a distance, scans the finish times, and reads the pace beside the one they want. Opening a row shows what that run is worth at other distances.
+Shows the running pace needed to finish a road race in a given time. The user picks a distance, scans the finish times, and reads the pace beside the one they want. Opening a row shows what that run is worth at other distances. The same table can show treadmill speeds instead of paces.
 
 It succeeds when the user can open it and read the right pace straight away, without typing anything.
 
@@ -36,11 +36,12 @@ Confirmed:
 
 - Distances on by default: 5K, 10K, half marathon (21.0975 km) and marathon (42.195 km).
 - Distances off by default: 1 mile, 3K, 15K, 10 miles and 50K. A settings page turns each distance on or off, and at least one stays on.
-- The table has one row for every 1 sec/km of pace, with the finish time that pace gives.
+- The table has one row for every 1 sec/km of pace, with the finish time that pace gives. In min/mile it is every 1 sec/mile, and in km/h or mph every 0.1, as treadmills are set.
 - Opening a row shows the other distances two ways: at the same pace, and as an equivalent PB from a known prediction formula.
 - Rounding must be obvious, and the exact decimal figures must be viewable.
-- Pace units switch between min/km and min/mile, one at a time.
-- The app remembers the distance, unit, open row and scroll position between visits.
+- The unit switches between min/km, min/mile, km/h and mph, one at a time. An opened row shows its exact pace and speed in all four, and the treadmill setting that makes the time.
+- The app remembers the distance, unit, open row and scroll position between visits. Switching unit and back always returns to the same row, even after closing the app.
+- An opened row can be shared as a link that opens the app on that exact row.
 - It can be added to a phone's home screen and works without a connection. It opens from a saved copy, updates itself when there is a connection, and never reloads while in use.
 - Light and dark modes are both fully supported and follow the device. There is no switch in the app.
 - Finding a finish time must not take long scrolling.

@@ -134,6 +134,12 @@ components:
   unit-switch-pressed:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
+  share-button:
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    height: "2.75rem"
+    padding: "0 0.875rem 0 0.625rem"
   icon-button:
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
@@ -152,7 +158,7 @@ components:
 
 **Creative North Star: "The Painted Lane"**
 
-A pace table drawn like a running track. Each second of pace is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.
+A pace table drawn like a running track. Each second of pace, or 0.1 of speed, is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.
 
 The ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.
 
@@ -183,7 +189,7 @@ Neutral greys with a slight blue cast, and one track red. Each name without a su
 - **Soft Ink** (`soft`): column labels, notes, units, decimals, chevrons and unselected tabs.
 - **Lane Line** (`line`): lines between lanes, borders of the jump buttons and the pressed background. It is decorative and too faint to be the only sign of a control or state.
 - **Raised** (`raised`): the opened lane's details, and hover backgrounds.
-- **Edge** (`edge`): switches that are off, the hovered jump button border and the scrollbar.
+- **Edge** (`edge`): switches that are off, the share button border, the hovered jump button border and the scrollbar.
 
 ### Named Rules
 
@@ -206,7 +212,7 @@ One family does everything. Hierarchy comes from size, weight and width. Figures
 - **Title** (700, 1.3125rem, line height 1.15, width 112%, -0.01em): the distance name, or "Settings".
 - **Section** (700, 1.125rem): headings within settings. **Setting** (500, 1.125rem) is a row label below it.
 - **Figure** (600, 1.0625rem, width 112%): exact figures in the details. Comparison table figures use the same weight and width at 1rem.
-- **Tab** (600, 1rem) and **Control** (600, 0.9375rem): distance tabs and jump buttons. The unit switch is 600 at 0.8125rem.
+- **Tab** (600, 1rem) and **Control** (600, 0.9375rem): distance tabs, and the jump and share buttons. The unit switch is 600 at 0.8125rem.
 - **Goal** (600, 0.875rem): goal line text. The time itself is 700 at width 112%.
 - **Label** (500, 0.8125rem): column labels, table headings and units.
 - **Note** (400, 0.8125rem): explanations in the details. The settings introduction is 0.9375rem.
@@ -228,6 +234,7 @@ The app fills the screen height and only the lanes scroll. From top to bottom: t
 - **Wide screens:** one centred column, at most 34rem. From 36rem wide it gets a 2px line down each side.
 - **Phone on its side** (at least 36rem wide and at most 30rem high): the jump strip and tabs share one line, and the column can grow to 60rem.
 - **Mouse:** tabs sit in a grid of equal columns, at least 6rem wide, so all of them show, and the jump strip shows a thin scrollbar.
+- **Narrow phones and large text:** the title wraps to two lines first, then the unit switch and settings move below it together. In the details, a second figure that does not fit goes under the first.
 - **Phone edges:** safe-area insets are added on all sides.
 - **Home screen app:** the header is sticky with a solid `ground` background. Without that, iOS blurs the top of it under the status bar.
 
@@ -249,20 +256,24 @@ Focus is a 3px ink outline, 2px outside the control. In lanes, jump buttons and 
 
 ### Lanes
 
-The whole lane is one button: finish time, pace, chevron.
+The whole lane is one button: finish time, pace or speed, chevron. Speeds have one decimal, such as "12.9".
 
 - **Hover and press:** `raised`, then `line`.
 - **Open:** filled with `lane`, white text, finish time in bold, chevron turned over 180ms. One lane is open at a time.
 
 ### Goal line (signature)
 
-A 4px red line across the full width, directly under the last lane that makes the time. Below it, on the left, is the round time; on the right, the pace it needs, for example "needs 4:58.6, rounded down". When there is nothing to round it says so, as in "needs 2:56.0 exactly". If the pace text wraps, it stays right-aligned and the line grows.
+A 4px red line across the full width, directly under the last lane that makes the time. Below it, on the left, is the round time; on the right, the pace it needs, for example "needs 4:58.6, rounded down". For speeds it reads "needs 12.06, rounded up". When there is nothing to round it says so, as in "needs 2:56.0 exactly". Two round times can fall between speeds, and then each gets its own line. If the pace text wraps, it stays right-aligned and the line grows.
 
 After a jump, the line and its text are revealed from left to right (420ms, `cubic-bezier(0.16, 1, 0.3, 1)`). It does not animate while scrolling or on load.
 
 ### Opened details
 
-A `raised` panel attached to the open lane, unrolling downward in 200ms. It lists the exact finish and the exact pace in both units, then a note on rounding, then a table comparing other distances at the same pace and as a PB estimate. The estimate's pace sits under its time in soft ink, and the formula is named below the table. With no other distance on, a link to settings takes the table's place.
+A `raised` panel attached to the open lane, unrolling downward in 200ms. It lists the exact finish, then the exact pace and exact speed, each on one line in km and in miles. The measure and unit on screen come first. Below are a note on rounding, the treadmill setting, and a table comparing other distances at the same pace and as a PB estimate. The estimate's pace sits under its time in soft ink, and the formula is named below the table. With no other distance on, a link to settings takes the table's place. The share button comes last.
+
+### Share button
+
+An outlined button with an icon, at the end of the details. It opens the phone's share sheet with one piece of text: the row in words, then its link on a new line. Where there is no share sheet it copies the link and says "Link copied" beside the button, or shows the link if copying is blocked.
 
 ### Jump strip
 
@@ -274,7 +285,7 @@ Text buttons in soft ink. The current tab is filled with ink. If more tabs lie p
 
 ### Unit switch
 
-Two joined buttons inside a 2px ink border, with the pressed one filled with ink.
+Four joined buttons inside a 2px ink border, with the pressed one filled with ink: /km, /mi, km/h, mph. The column label below gives the unit in words.
 
 ### App icon
 
@@ -295,8 +306,9 @@ Full-width rows with 2px lines, like the lanes. The whole row toggles its switch
 ### Rounding language
 
 - Finish times and estimated times round up to the next second.
-- Needed and estimated paces round down to a tenth, so running the pace shown meets the time.
-- Paces in the lanes are exact, as each lane is a whole second.
+- Needed and estimated paces round down to a tenth, and speeds up to the next 0.01, so running the figure shown meets the time.
+- Treadmill settings round up to the next 0.1.
+- Paces and speeds in the lanes are exact, as each lane is a whole second or 0.1.
 - Exact figures are given to 0.01 sec.
 
 **The Say How It's Rounded Rule.** Each rounded figure is explained beside it or in the same view: in the column label, on the goal line or in the note below the figures.
