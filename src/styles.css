@@ -97,7 +97,12 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+/* Opened from the home screen, iOS blurs the page just under the status bar. It leaves a sticky
+   bar with a solid background sharp, and nothing scrolls under this one, so that is all it does. */
 header {
+  position: sticky;
+  top: 0;
+  background: var(--ground);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

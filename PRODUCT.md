@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Vite, React and TypeScript, built as a static single-page app with no backend. All pace calculations run in the browser.
+Vite, React and TypeScript, built as a static single-page app with no backend. All pace calculations run in the browser. Every push to `main` publishes it to https://run.macbride.me with GitHub Pages.
 
 ## Users
 
@@ -41,6 +41,7 @@ Confirmed:
 - Rounding must be obvious, and the exact decimal figures must be viewable.
 - Pace units switch between min/km and min/mile, one at a time.
 - The app remembers the distance, unit, open row and scroll position between visits.
+- It can be added to a phone's home screen and works without a connection. It opens from a saved copy, updates itself when there is a connection, and never reloads while in use.
 - Light and dark modes are both fully supported and follow the device. There is no switch in the app.
 - Finding a finish time must not take long scrolling.
 
@@ -52,7 +53,7 @@ Out of scope unless the owner adds them:
 
 Undecided:
 
-- The product's name and where it will be hosted.
+- The product's name.
 
 ## Evidence on Hand
 

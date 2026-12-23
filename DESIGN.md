@@ -229,6 +229,7 @@ The app fills the screen height and only the lanes scroll. From top to bottom: t
 - **Phone on its side** (at least 36rem wide and at most 30rem high): the jump strip and tabs share one line, and the column can grow to 60rem.
 - **Mouse:** tabs sit in a grid of equal columns, at least 6rem wide, so all of them show, and the jump strip shows a thin scrollbar.
 - **Phone edges:** safe-area insets are added on all sides.
+- **Home screen app:** the header is sticky with a solid `ground` background. Without that, iOS blurs the top of it under the status bar.
 
 A jump puts the goal line 40% of the way down the lanes. Opening a lane holds it still while another one closes, then scrolls only as far as needed to show the details.
 
@@ -274,6 +275,10 @@ Text buttons in soft ink. The current tab is filled with ink. If more tabs lie p
 ### Unit switch
 
 Two joined buttons inside a 2px ink border, with the pressed one filled with ink.
+
+### App icon
+
+The goal line in miniature: one thick red line between two lane lines, on ink. The lines run off both sides, as they do in the app. `favicon.svg` is the original, and the PNG files are the same drawing without rounded corners, because phones round them.
 
 ### Icon buttons
 

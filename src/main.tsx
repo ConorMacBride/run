@@ -3,6 +3,10 @@ import './styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { keepOffline } from './lib/offline'
+
+// First, so that a version that fails to draw can still be replaced by a fixed one.
+keepOffline()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
