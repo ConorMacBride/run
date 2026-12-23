@@ -1,0 +1,671 @@
+:root {
+  color-scheme: light dark;
+
+  --ground: #ffffff;
+  --ink: #17191c;
+  --soft: #565c64;
+  --line: #d3d7dc;
+  --raised: #f4f5f7;
+  --edge: #858c95;
+  /* Track red belongs to the goal: the open lane, the goal lines and the current jump time. */
+  --lane: #b0382a;
+  --on-lane: #ffffff;
+  --mark: #b0382a;
+
+  --wide: 112%;
+  --gutter: 1.25rem;
+  --row: 2.875rem;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: 'Archivo Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--ground);
+  scrollbar-color: var(--edge) transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #15171a;
+    --ink: #f0f2f4;
+    --soft: #a7adb5;
+    --line: #363b41;
+    --raised: #1f2226;
+    --edge: #7d858e;
+    --lane: #bd4030;
+    --mark: #ee7a64;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+ul {
+  list-style: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Frame ------------------------------------------------------------------ */
+
+body {
+  overflow: hidden;
+}
+
+.app {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.5rem 0.625rem var(--gutter);
+}
+
+h1 {
+  flex: 1 1 min-content;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  font-stretch: var(--wide);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-start: auto;
+  border-radius: 6px;
+  color: inherit;
+}
+
+.units {
+  display: flex;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.units button {
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+}
+
+.units [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.columns {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 calc(var(--gutter) + 2rem) 0.5rem var(--gutter);
+  border-bottom: 2px solid var(--line);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--soft);
+  text-wrap: balance;
+}
+
+.columns span:last-child {
+  text-align: end;
+}
+
+main {
+  /* Keeps visually hidden labels inside the scrolling area, so the page itself never scrolls. */
+  position: relative;
+  overflow-y: auto;
+  /* The table holds rows still itself, so the browser must not also adjust the scroll. */
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+/* Lanes ------------------------------------------------------------------ */
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--row);
+  padding: 0 var(--gutter);
+  border-bottom: 2px solid var(--line);
+  text-align: start;
+  font-stretch: var(--wide);
+  line-height: 1;
+}
+
+.row:focus-visible {
+  outline-offset: -5px;
+}
+
+.finish {
+  flex: 1;
+  font-size: 1.3125rem;
+  font-weight: 500;
+}
+
+.pace {
+  position: relative;
+  margin-inline-end: 1.125rem;
+  font-size: 1.5625rem;
+  font-weight: 700;
+}
+
+svg {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--soft);
+  transition: transform 180ms var(--ease);
+}
+
+.row[aria-expanded='true'] {
+  background: var(--lane);
+  border-color: var(--lane);
+  color: var(--on-lane);
+}
+
+.row[aria-expanded='true'] .finish {
+  font-weight: 700;
+}
+
+.row[aria-expanded='true'] .chevron {
+  color: inherit;
+  transform: rotate(180deg);
+}
+
+.row[aria-expanded='true']:focus-visible {
+  outline-color: var(--on-lane);
+}
+
+.goal-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+  margin-top: -2px;
+  padding: 0.125rem calc(var(--gutter) + 2rem) 0.125rem var(--gutter);
+  border-top: 4px solid var(--mark);
+  border-bottom: 2px solid var(--line);
+  color: var(--mark);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.goal-line span {
+  text-align: end;
+  text-wrap: balance;
+}
+
+.goal-line b {
+  font-weight: 700;
+  font-stretch: var(--wide);
+}
+
+/* Opened lane ------------------------------------------------------------ */
+
+.details {
+  padding: 0.75rem var(--gutter) 1rem;
+  background: var(--raised);
+  border-bottom: 2px solid var(--line);
+  animation: unroll 200ms var(--ease);
+}
+
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+.details small {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.details dl {
+  line-height: 1.6;
+}
+
+.details dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.5rem;
+  align-items: baseline;
+}
+
+.details dt {
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.details dd {
+  grid-column: 2;
+  text-align: end;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-stretch: var(--wide);
+}
+
+.per,
+.details td span {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-stretch: 100%;
+  color: var(--soft);
+}
+
+/* A fixed width keeps the decimal points in line, with or without a unit after them. */
+.per {
+  display: inline-block;
+  width: 3.75rem;
+  padding-inline-start: 0.375rem;
+  text-align: start;
+}
+
+.details p {
+  padding-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+.details a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+}
+
+.details table {
+  width: 100%;
+  margin-top: 0.875rem;
+  border-collapse: collapse;
+}
+
+.details th {
+  text-align: start;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.details thead th {
+  padding-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.details td,
+.details thead th:nth-child(n + 2) {
+  text-align: end;
+}
+
+.details tbody > tr > * {
+  padding: 0.3125rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.details td {
+  font-weight: 600;
+  font-stretch: var(--wide);
+  line-height: 1.2;
+}
+
+.details td span {
+  display: block;
+}
+
+/* Bottom controls -------------------------------------------------------- */
+
+.jump,
+nav {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.jump {
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-top: 2px solid var(--line);
+}
+
+/* With one distance on there are no tabs below. */
+.jump:last-child {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+
+.jump button {
+  flex: none;
+  min-width: 3.75rem;
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.jump [aria-current] {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+
+nav {
+  gap: 0.25rem;
+  padding: 0 0.625rem max(0.625rem, env(safe-area-inset-bottom));
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--before, 0px) / 2),
+    #000 var(--before, 0px),
+    #000 calc(100% - var(--after, 0px)),
+    transparent calc(100% - var(--after, 0px) / 2)
+  );
+}
+
+/* An edge with more tabs beyond it fades out under a chevron. */
+.tabs {
+  position: relative;
+  min-width: 0;
+}
+
+.tabs[data-before] {
+  --before: 3rem;
+}
+
+.tabs[data-after] {
+  --after: 3rem;
+}
+
+.tabs > .chevron {
+  position: absolute;
+  top: 1rem;
+  display: none;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.tabs > .chevron:nth-of-type(1) {
+  left: 0.375rem;
+  rotate: 90deg;
+}
+
+.tabs > .chevron:nth-of-type(2) {
+  right: 0.375rem;
+  rotate: -90deg;
+}
+
+.tabs[data-before] > .chevron:nth-of-type(1),
+.tabs[data-after] > .chevron:nth-of-type(2) {
+  display: block;
+}
+
+nav button {
+  flex: 1 0 auto;
+  min-width: 4rem;
+  height: 2.875rem;
+  padding: 0 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+nav [aria-current] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.jump button:focus-visible,
+nav button:focus-visible {
+  outline-offset: -5px;
+}
+
+nav [aria-current]:focus-visible {
+  outline-color: var(--ground);
+}
+
+/* Settings --------------------------------------------------------------- */
+
+.settings-header .icon-button {
+  margin-inline-start: 0;
+}
+
+.settings-header {
+  gap: 0.25rem;
+  padding-inline: 0.25rem var(--gutter);
+}
+
+.settings {
+  grid-row: 2 / -1;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.settings h2,
+.settings p {
+  padding-inline: var(--gutter);
+}
+
+.settings h2 {
+  padding-top: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.settings p {
+  padding-block: 0.25rem 1rem;
+  font-size: 0.9375rem;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+.settings ul {
+  border-top: 2px solid var(--line);
+}
+
+.settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.5rem;
+  padding: 0 var(--gutter);
+  border-bottom: 2px solid var(--line);
+  font-size: 1.125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+[role='switch'] {
+  appearance: none;
+  position: relative;
+  width: 3.25rem;
+  height: 2rem;
+  border: 2px solid var(--edge);
+  border-radius: 1rem;
+  cursor: inherit;
+  transition: background-color 180ms var(--ease);
+}
+
+[role='switch']::before {
+  content: '';
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.25rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--edge);
+  transition: translate 180ms var(--ease);
+}
+
+[role='switch']:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+[role='switch']:checked::before {
+  background: var(--ground);
+  translate: 1.25rem;
+}
+
+label:has(:disabled) {
+  cursor: not-allowed;
+}
+
+[role='switch']:disabled {
+  opacity: 0.5;
+}
+
+/* Pointers, wide and short screens --------------------------------------- */
+
+@media (hover: hover) {
+  .row[aria-expanded='false']:hover,
+  .settings label:not(:has(:disabled)):hover,
+  .icon-button:hover,
+  .units [aria-pressed='false']:hover,
+  .jump button:hover,
+  nav button:not([aria-current]):hover {
+    background: var(--raised);
+  }
+
+  .jump button:not([aria-current]):hover {
+    border-color: var(--edge);
+  }
+
+  nav button:not([aria-current]):hover {
+    color: var(--ink);
+  }
+}
+
+.row[aria-expanded='false']:active,
+.settings label:not(:has(:disabled)):active,
+.icon-button:active,
+.units [aria-pressed='false']:active,
+.jump button:not([aria-current]):active,
+nav button:not([aria-current]):active {
+  background: var(--line);
+}
+
+/* A mouse has no sideways swipe: the times get a scrollbar and the tabs wrap to show them all. */
+@media (pointer: fine) {
+  .jump {
+    scrollbar-width: thin;
+  }
+
+  nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  }
+}
+
+@media (min-width: 36rem) {
+  .app {
+    border-inline: 2px solid var(--line);
+  }
+}
+
+/* A phone on its side: put both bottom rows on one line to leave room for lanes. */
+@media (max-height: 30rem) and (min-width: 36rem) {
+  .app {
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    max-width: 60rem;
+  }
+
+  header,
+  .columns,
+  main {
+    grid-column: 1 / -1;
+  }
+
+  main {
+    border-bottom: 2px solid var(--line);
+  }
+
+  header {
+    padding-block: 0.25rem;
+  }
+
+  .jump,
+  nav {
+    align-items: center;
+    border-top: 0;
+    padding-block: 0.375rem;
+  }
+
+  nav {
+    display: flex;
+  }
+
+  .tabs {
+    max-width: 24rem;
+  }
+
+  .tabs > .chevron {
+    top: calc(50% - 0.4375rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
