@@ -162,7 +162,7 @@ A pace table drawn like a running track. Each second of pace, or 0.1 of speed, i
 
 The ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.
 
-Motion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides. With reduced motion on, all of them are removed and scrolling is instant.
+Motion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides, a tapped time or distance glides to the middle of its strip. With reduced motion on, all of them are removed and scrolling is instant.
 
 **Key Characteristics:**
 
@@ -279,11 +279,11 @@ An outlined button with an icon, at the end of the details. It opens the phone's
 
 ### Jump strip
 
-A sideways-scrolling row of round finish times in outlined buttons (at least 3.75rem wide). The current one has a red border and red text, with no fill. It is the last time jumped to or, once the user has moved, the one closest to the finish time 40% of the way down the lanes. The strip keeps it centred.
+A sideways-scrolling row of round finish times in outlined buttons (at least 3.75rem wide). The current one has a red border and red text, with no fill. It is the last time jumped to or, once the user has moved, the one closest to the finish time 40% of the way down the lanes. The strip keeps it centred. A time you tap turns red at once and then glides to the middle, which shows that it was the one you tapped. The glide is the browser's own smooth scrolling, about 0.3 seconds on an iPhone. It never holds you up: touch the strip and it is yours, tap something else and that happens straight away. While you scroll the lanes, the strip keeps up without gliding.
 
 ### Distance tabs
 
-Text buttons in soft ink. The current tab is filled with ink. If more tabs lie past an edge, that edge fades out (3rem) under a small ink chevron pointing that way. The chevron is a hint and cannot be tapped. With only one distance on, the tabs are not shown.
+Text buttons in soft ink. The current tab is filled with ink. A tab you tap glides to the middle, as the times do. If more tabs lie past an edge, that edge fades out under a small ink chevron pointing that way. The fade is as wide as what lies beyond, up to 3rem, so it comes and goes smoothly as the tabs move, and the chevron shows once it is half that. The chevron is a hint and cannot be tapped. With only one distance on, the tabs are not shown.
 
 ### Unit switch
 

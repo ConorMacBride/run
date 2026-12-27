@@ -311,7 +311,7 @@
       {
         "name": "ease",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Used for all movement."
+        "purpose": "Used for all movement except the glide."
       },
       {
         "name": "paint",
@@ -327,6 +327,11 @@
         "name": "state",
         "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
         "purpose": "Chevron turn and settings switch."
+      },
+      {
+        "name": "glide",
+        "value": "scroll-behavior: smooth",
+        "purpose": "A tapped time or distance moving to the middle of its strip. Timed by the browser, about 300ms on an iPhone."
       }
     ],
     "breakpoints": [
@@ -424,7 +429,7 @@
   ],
   "narrative": {
     "northStar": "The Painted Lane",
-    "overview": "A pace table drawn like a running track. Each second of pace, or 0.1 of speed, is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.\n\nThe ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.\n\nMotion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides. With reduced motion on, all of them are removed and scrolling is instant.",
+    "overview": "A pace table drawn like a running track. Each second of pace, or 0.1 of speed, is a full-width lane, separated by wide painted lines. Round finish times are thick red lines painted across the lanes, each sitting between the last pace that makes the time and the first that misses it.\n\nThe ground is plain white or near-black, and almost everything on it is neutral ink. The owner rejected an all-red screen, so red is kept for the goal. Light and dark are equal versions of the same design. They follow the device, and the app has no switch for them.\n\nMotion is short and tied to an action. The one authored moment is the goal line painting from left to right after a jump. The other movements only show a state change: details unroll, the chevron turns, a switch slides, a tapped time or distance glides to the middle of its strip. With reduced motion on, all of them are removed and scrolling is instant.",
     "keyCharacteristics": [
       "Full-width lanes with 2px lines, finish time on the left and pace on the right.",
       "Pace is the largest text on the screen.",

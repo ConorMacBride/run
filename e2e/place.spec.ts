@@ -152,14 +152,7 @@ test.describe('coming back', () => {
     await app.arrive({ saved: { distance: '15k', enabled: ALL } })
     await app.jump('1:30:00')
     await refreshWithLateFont(app, page, site)
-    const offBy = await page.evaluate(() => {
-      const middle = (selector: string) => {
-        const { left, right } = document.querySelector(selector)!.getBoundingClientRect()
-        return (left + right) / 2
-      }
-      return middle('.jump [aria-current]') - middle('.jump')
-    })
-    expect(Math.abs(offBy)).toBeLessThanOrEqual(1.5)
+    expect(await app.offCentre('.jump')).toBeLessThanOrEqual(1.5)
   })
 })
 

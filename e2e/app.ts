@@ -8,6 +8,9 @@ const KEY = 'pace-chart:v1'
 export const ALL = ['1mi', '3k', '5k', '10k', '15k', '10mi', 'half', 'marathon', '50k'] as const
 export const FOUR = ['5k', '10k', 'half', 'marathon'] as const
 
+/** The times and the distances. */
+export type Strip = '.jump' | 'nav'
+
 /** What to have in storage on arrival. Anything goes, as the app has to cope with old and broken data. */
 type Stored = { [K in keyof Saved]?: unknown } | string
 
@@ -75,13 +78,15 @@ export class App {
     await this.page.evaluate(
       () =>
         new Promise<void>((resolve) => {
-          const main = document.querySelector('main')!
-          let last = main.scrollTop
+          const places = () => [...document.querySelectorAll('main, .jump, nav')].map((list) => [list.scrollTop, list.scrollLeft]).join()
+          let last = places()
           let calm = 0
           const look = () => {
-            calm = main.scrollTop === last && document.getAnimations().length === 0 ? calm + 1 : 0
-            last = main.scrollTop
-            if (calm > 3) resolve()
+            const now = places()
+            calm = now === last && document.getAnimations().length === 0 ? calm + 1 : 0
+            last = now
+            // Browsers can take a few frames to start scrolling smoothly.
+            if (calm > 6) resolve()
             else requestAnimationFrame(look)
           }
           requestAnimationFrame(look)
@@ -165,6 +170,14 @@ export class App {
         return !outer || (!!inner && inner.left >= outer.left - 1 && inner.right <= outer.right + 1)
       }
       return { time: inside('.jump'), distance: inside('nav') }
+    })
+
+  /** How far a strip is from having its current button in the middle, or as near to it as it can go. */
+  offCentre = (strip: Strip) =>
+    this.page.locator(strip).evaluate((strip) => {
+      const button = strip.querySelector<HTMLElement>('[aria-current]')!
+      const centred = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2
+      return Math.abs(strip.scrollLeft - Math.max(0, Math.min(centred, strip.scrollWidth - strip.clientWidth)))
     })
 
   view = (): Promise<View> =>

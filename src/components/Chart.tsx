@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { reducedMotion } from '../lib/motion'
 import {
   buildRows,
   clock,
@@ -18,8 +19,6 @@ import { useCentred } from './useCentred'
 
 /** How far down the table a round time lands when you jump to it. */
 const GOAL_LINE_AT = 0.4
-
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Where the table is: a row in the unit on screen, and how far down it sits. */
 export type Position = Omit<Anchor, 'unit'>
@@ -319,7 +318,7 @@ interface JumpStripProps {
 
 function JumpStrip({ distance, goals, current, onJump }: JumpStripProps) {
   const strip = useRef<HTMLDivElement>(null)
-  useCentred(strip, [current, goals])
+  useCentred(strip, current, goals)
 
   return (
     <div className="jump" role="group" aria-label="Jump to a finish time" ref={strip}>

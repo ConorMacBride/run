@@ -121,6 +121,18 @@ test.describe('mouse', () => {
     expect((await app.view()).scroll).toBeCloseTo(before.scroll, 0)
   })
 
+  test('the wheel takes the times over from a glide', async ({ app, page }) => {
+    await app.arrive()
+    await app.jump('2:00')
+    await page.locator('.jump button', { hasText: '2:15' }).click()
+    for (let i = 0; i < 10; i++) {
+      await page.mouse.wheel(-200, 0)
+      await page.waitForTimeout(10)
+    }
+    await app.still()
+    expect(await page.locator('.jump').evaluate((strip) => strip.scrollLeft)).toBe(0)
+  })
+
   test('with all nine distances on, every tab shows', async ({ app, page }) => {
     await app.arrive({ saved: { enabled: ALL } })
     for (const width of [1280, 700, 400]) {

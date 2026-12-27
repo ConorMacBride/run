@@ -198,31 +198,30 @@ interface TabsProps {
 }
 
 function DistanceTabs({ enabled, current, onSelect }: TabsProps) {
+  const tabs = useRef<HTMLDivElement>(null)
   const nav = useRef<HTMLElement>(null)
-  const [more, setMore] = useState({ before: false, after: false })
 
-  useCentred(nav, [current])
+  useCentred(nav, current, enabled)
 
-  // Marks whichever edge has more tabs beyond it.
+  // Fades out whichever edge has more tabs beyond it, from 0 to 1 with how much there is, so that it is smooth as they move.
   useLayoutEffect(() => {
     const el = nav.current!
-    const mark = () => {
-      const before = el.scrollLeft > 1
-      const after = el.scrollLeft < el.scrollWidth - el.clientWidth - 1
-      setMore((was) => (was.before === before && was.after === after ? was : { before, after }))
+    const fade = () => {
+      const beyond = { before: el.scrollLeft, after: el.scrollWidth - el.clientWidth - el.scrollLeft }
+      for (const [edge, px] of Object.entries(beyond)) tabs.current!.style.setProperty(`--${edge}`, String(Math.min(px / 48, 1)))
     }
-    mark()
-    el.addEventListener('scroll', mark, { passive: true })
-    const resized = new ResizeObserver(mark)
-    resized.observe(el)
+    fade()
+    el.addEventListener('scroll', fade, { passive: true })
+    const resized = new ResizeObserver(fade)
+    for (const element of [el, ...el.children]) resized.observe(element)
     return () => {
-      el.removeEventListener('scroll', mark)
+      el.removeEventListener('scroll', fade)
       resized.disconnect()
     }
   }, [enabled])
 
   return (
-    <div className="tabs" data-before={more.before || undefined} data-after={more.after || undefined}>
+    <div className="tabs" ref={tabs}>
       <nav aria-label="Distance" ref={nav}>
         {DISTANCES.filter((d) => enabled.includes(d.id)).map((d) => (
           <button

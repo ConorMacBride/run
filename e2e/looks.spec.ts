@@ -37,10 +37,8 @@ const faults = (app: App, openRows: boolean) =>
       const { top, bottom } = element.getBoundingClientRect()
       return (top + bottom) / 2
     }
-    for (const arrow of document.querySelectorAll('.tabs > .chevron')) {
-      const shown = arrow.getBoundingClientRect().width > 0
-      check(!shown || Math.abs(middle(arrow) - middle(document.querySelector('nav button')!)) <= 1, 'an arrow is not level with the tabs')
-    }
+    for (const arrow of document.querySelectorAll('.tabs > .chevron'))
+      check(Math.abs(middle(arrow) - middle(document.querySelector('nav button')!)) <= 1, 'an arrow is not level with the tabs')
     if (!openRows) return [...found]
     const rows = [...document.querySelectorAll<HTMLElement>('.row')]
     for (const index of [0, rows.length >> 1, rows.length - 1]) {
@@ -161,11 +159,15 @@ test('on its side, the times and distances share a line to leave room for the ta
 })
 
 test('with more tabs than fit, arrows show which way the rest are', async ({ app, page }) => {
-  const arrows = () => page.locator('.tabs > .chevron').evaluateAll((all) => all.map((arrow) => arrow.getBoundingClientRect().width > 0))
+  const arrows = () => page.locator('.tabs > .chevron').evaluateAll((all) => all.map((arrow) => Number(getComputedStyle(arrow).opacity) > 0.5))
   await app.arrive({ saved: { distance: '1mi', enabled: ALL } })
   expect(await arrows()).toEqual([false, true])
   await app.distance('10K')
   expect(await arrows()).toEqual([true, true])
+  // The last tab can already be seen in full.
+  await app.distance('Half marathon')
+  await expect(page.getByRole('button', { name: '50K' })).toBeInViewport({ ratio: 1 })
+  expect(await arrows()).toEqual([true, false])
   await app.distance('50K')
   expect(await arrows()).toEqual([true, false])
   await app.settings()
