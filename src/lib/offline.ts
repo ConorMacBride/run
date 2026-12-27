@@ -23,10 +23,10 @@ export function keepOffline() {
     history.replaceState({ newVersion: true }, '')
     location.reload()
   }
-  // The worker answers only if this page's script is not from its own version. Asking at the start matters
-  // too: on a refresh, the browser can open the old page and change workers before any of this runs.
+  // The worker answers only if this page is not of its own version. Asking at the start matters too: on a
+  // refresh, the browser can open the old page and change workers before any of this runs.
   // After a forced refresh there is no worker to ask, which is right: that page is newer than what is saved.
-  const ask = () => workers.controller?.postMessage(import.meta.url)
+  const ask = () => workers.controller?.postMessage(document.documentElement.dataset.version)
   workers.addEventListener('message', () => {
     old = true
     reload()

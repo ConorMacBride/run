@@ -3,7 +3,10 @@ import { build, type Plugin } from 'vite'
 
 const LABEL = 'Finish, rounded up'
 
-/** Folders the site can serve. The first is the build that gets published, the others are made-up later ones. */
+/**
+ * Folders the site can serve. The first is the build that gets published, the others are made-up later ones.
+ * The last also has a new font, or at least another name for it.
+ */
 export const RELEASES = {
   v1: 'dist',
   v2: 'node_modules/.releases/v2',
@@ -33,7 +36,11 @@ export default async function buildReleases() {
       build({
         logLevel: 'error',
         plugins: release === 'v1' ? [] : [relabel(release)],
-        build: { outDir, emptyOutDir: true },
+        build: {
+          outDir,
+          emptyOutDir: true,
+          rolldownOptions: { output: { assetFileNames: `assets/[name]-[hash]${release === 'v3' ? '-new' : ''}[extname]` } },
+        },
       }),
     ),
   )

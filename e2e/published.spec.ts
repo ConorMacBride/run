@@ -18,10 +18,15 @@ test('the page and every file it needs are saved for offline', async ({ app, pag
   await page.locator('.row').first().click()
   await app.settings()
   const used = [...new Set(site.requests)].filter((file) => file.startsWith('assets/'))
-  expect(used.length).toBeGreaterThanOrEqual(3)
-  expect(saved().files.sort()).toEqual(used.sort())
+  expect(used).toEqual([expect.stringContaining('.woff2')])
+  expect(saved().files).toEqual(used)
   expect(saved().html).toBe(text('index.html'))
   for (const file of saved().files) expect(statSync(path.join(RELEASES.v1, file)).size).toBeGreaterThan(0)
+})
+
+test('the page has its script and styles in it, so that neither can go missing', async ({ app, page }) => {
+  await app.arrive()
+  await expect(page.locator('script[src], link[rel=stylesheet], link[rel=modulepreload]')).toHaveCount(0)
 })
 
 test('any change makes a new version', () => {
@@ -87,7 +92,7 @@ test('the browser bar and the opening screen match the page', async ({ app, page
 })
 
 test('stays small: under 400 kB to save, before compression', () => {
-  const total = saved().files.reduce((sum, file) => sum + statSync(path.join(RELEASES.v1, file)).size, 0)
+  const total = ['sw.js', ...saved().files].reduce((sum, file) => sum + statSync(path.join(RELEASES.v1, file)).size, 0)
   expect(total).toBeLessThan(400_000)
 })
 

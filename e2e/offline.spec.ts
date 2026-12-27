@@ -3,10 +3,16 @@ import { expect, expectSamePlace, test, type App } from './app'
 import { labelIn, type Release } from './releases'
 import type { Site } from './site'
 
+/** Waits until the device has a version in this state. Not with waitForFunction, which does not wait for promises. */
+const has = (page: Page, version: 'active' | 'waiting', state: ServiceWorkerState) =>
+  expect
+    .poll(() => page.evaluate(async (version) => (await navigator.serviceWorker.getRegistration())?.[version]?.state, version))
+    .toBe(state)
+
 /** Opens the app and waits until it is saved on the device. */
 async function install(app: App) {
   await app.arrive()
-  await app.page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated')
+  await has(app.page, 'active', 'activated')
 }
 async function openRow(app: App) {
   await app.jump('2:00')
@@ -21,7 +27,22 @@ const reconnect = async (context: BrowserContext, site: Site) => {
   site.down = false
   await context.setOffline(false)
 }
-const runs = (page: Page, release: Release) => expect(page.locator('.columns span').first()).toHaveText(labelIn(release))
+const label = (page: Page) => page.locator('.columns span').first()
+const runs = (page: Page, release: Release) => expect(label(page)).toHaveText(labelIn(release))
+/**
+ * Refreshes until this release is on screen. The app never refreshes itself twice in a row in view, so a version that
+ * comes in just after it did that has to wait for the next time.
+ */
+async function refreshUntil(page: Page, release: Release) {
+  for (let i = 0; i < 3; i++) {
+    await page.reload().catch(() => {})
+    const there = expect(label(page)).toHaveText(labelIn(release), { timeout: 3000 })
+    if (await there.then(() => true, () => false)) return
+  }
+  await runs(page, release)
+}
+const hasFont = (page: Page) =>
+  expect.poll(() => page.evaluate(() => [...document.fonts].map((font) => font.status))).toContain('loaded')
 
 /** Counts page loads from now on. */
 function countLoads(page: Page) {
@@ -59,7 +80,7 @@ test.describe('without a connection', () => {
       await app.reload()
       expectSamePlace(await app.view(), before)
     }
-    expect(await app.page.evaluate(() => [...document.fonts].map((font) => font.status))).not.toContain('error')
+    await hasFont(app.page)
   })
 
   test('everything works: settings, units, distances and links', async ({ app, context, page, site }) => {
@@ -135,7 +156,7 @@ test.describe('a new version', () => {
     // Coming back to the app is what makes it look.
     await setHidden(page, true)
     await setHidden(page, false)
-    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())!.waiting)
+    await has(page, 'waiting', 'installed')
     await page.waitForTimeout(500)
     expect(count.loads).toBe(0)
     await runs(page, 'v1')
@@ -145,25 +166,25 @@ test.describe('a new version', () => {
     expectSamePlace(await app.view(), before)
   })
 
-  // On a refresh, the browser can change to the new version while it is still opening the old page. That page used to
-  // stay blank, as the files it went on to ask for were gone.
-  test('leaves the old files for a page that is still opening', async ({ app, page, site }) => {
+  // On a refresh, the browser can change to the new version while it is still opening the old page.
+  test('leaves the old font for a page that is still opening', async ({ app, page, site }) => {
     await install(app)
     await openRow(app)
-    site.live = 'v2'
+    const font = await page.evaluate(() => performance.getEntriesByType('resource').find(({ name }) => name.endsWith('.woff2'))!.name)
+    site.live = 'v3'
+    expect((await page.request.get(font)).status()).toBe(404)
     expect(await lookForUpdate(page)).toBe('installed')
-    const files = await page.evaluate(async () => {
+    const status = await page.evaluate(async (font) => {
       const next = (await navigator.serviceWorker.getRegistration())!.waiting!
       const running = new Promise<void>((resolve) => next.addEventListener('statechange', () => next.state === 'activated' && resolve()))
       next.postMessage('take-over')
       await running
-      const files = [...document.querySelectorAll<HTMLElement>('script[src], link[rel=stylesheet]')].map((e) => e.getAttribute('src') ?? e.getAttribute('href')!)
-      return Promise.all(files.map(async (file) => `${file.split('.').at(-1)} ${(await fetch(file)).status}`))
-    })
-    expect(files).toEqual(['js 200', 'css 200'])
-    // They go once the new version is on screen.
+      return (await fetch(font)).status
+    }, font)
+    expect(status).toBe(200)
+    // It goes once the new version is on screen.
     await setHidden(page, true)
-    await runs(page, 'v2')
+    await runs(page, 'v3')
     await expect.poll(() => page.evaluate(() => caches.keys())).toHaveLength(1)
   })
 
@@ -255,18 +276,17 @@ test.describe('a new version', () => {
 
   test('only half published, the old one carries on until it is whole', async ({ app, context, page, site }) => {
     await install(app)
-    site.live = 'v2'
-    site.missing = 'assets/index'
+    site.live = 'v3'
+    site.missing = '.woff2'
     expect(await lookForUpdate(page)).toBe('redundant')
     await disconnect(context, site)
     await app.reload()
     await runs(page, 'v1')
     await reconnect(context, site)
     site.missing = null
-    for (const release of ['v2', 'v3'] as const) {
+    for (const release of ['v3', 'v2'] as const) {
       site.live = release
-      await page.reload()
-      await runs(page, release)
+      await refreshUntil(page, release)
     }
   })
 
@@ -277,14 +297,39 @@ test.describe('a new version', () => {
     const second = await context.newPage()
     await second.goto(site.url)
     site.live = 'v2'
-    await second.reload()
-    await runs(second, 'v2')
+    await refreshUntil(second, 'v2')
     await page.waitForTimeout(400)
     expect(count.loads).toBe(0)
     await app.distance('10K')
     expect((await app.view()).title).toBe('10K')
     await setHidden(page, true)
     await runs(page, 'v2')
+  })
+
+  // The old one then counts on the font it saved before.
+  test('followed by the old one before it has cleaned up, leaves that one its font', async ({ app, context, page, site }) => {
+    // The clean-up starts when the page says that it is running. On a busy phone, that can take a while to get through.
+    await page.addInitScript(() => {
+      const send = ServiceWorker.prototype.postMessage
+      const late: (() => void)[] = []
+      ServiceWorker.prototype.postMessage = function (message: unknown) {
+        if (message === 'take-over') send.call(this, message)
+        else late.push(() => send.call(this, message))
+      }
+      addEventListener('get-through', () => late.forEach((pass) => pass()))
+    })
+    // Nor does the page hear that it is old, so it does not refresh itself.
+    await install(app)
+    site.live = 'v3'
+    await refreshUntil(page, 'v3')
+    await openRow(app)
+    site.live = 'v1'
+    expect(await lookForUpdate(page)).toBe('installed')
+    await page.evaluate(() => dispatchEvent(new Event('get-through')))
+    await page.waitForTimeout(500)
+    await disconnect(context, site)
+    await refreshUntil(page, 'v1')
+    await hasFont(page)
   })
 
   // Just after a release, a network of servers can hand out the new one, then the old one, and so on.
@@ -299,12 +344,9 @@ test.describe('a new version', () => {
     await page.waitForTimeout(500)
     expect(count.loads).toBe(2)
     await runs(page, 'v2')
-    // Opening the app again uses what was saved last, and the time after that it is up to date.
+    // Opened again, it can change to the one saved last before it has the newest. That then appears the next time.
     site.live = 'v3'
-    for (const release of ['v1', 'v3'] as const) {
-      await page.reload()
-      await runs(page, release)
-    }
+    await refreshUntil(page, 'v3')
     expect(await page.evaluate(() => [history.state, location.hash])).toEqual([null, ''])
   })
 
@@ -322,8 +364,7 @@ test.describe('a new version', () => {
       await runs(page, 'v1')
       expectSamePlace(await app.view(), before)
       site.copies = null
-      await page.reload()
-      await runs(page, 'v2')
+      await refreshUntil(page, 'v2')
       await app.ready()
       expectSamePlace(await app.view(), before)
     })
@@ -351,6 +392,22 @@ test.describe('a new version', () => {
       expectSamePlace(await app.view(), before)
     })
   })
+})
+
+// The app used to stay blank for good if its script or its styles went missing. Now only its font can.
+test('opens and works with nothing but the page itself', async ({ app, context, page, site }) => {
+  site.missing = 'assets/'
+  await app.arrive()
+  const opened = await openRow(app)
+  site.missing = null
+  await app.reload()
+  await has(page, 'active', 'activated')
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await caches.delete(name)
+  })
+  await disconnect(context, site)
+  await app.reload()
+  expect(await app.view()).toMatchObject({ open: opened.open })
 })
 
 test('only the app itself is saved: other addresses still go to the site', async ({ app, context, site }) => {
