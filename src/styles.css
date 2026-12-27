@@ -111,7 +111,7 @@ header {
 }
 
 h1 {
-  flex: 9 1 min-content;
+  flex: 1 1 min-content;
   font-size: 1.3125rem;
   font-weight: 700;
   font-stretch: var(--wide);
@@ -124,12 +124,12 @@ h1:focus {
   outline: none;
 }
 
+/* Always at the right, also below a long title. With no gap, the units end in line with the paces. */
 .tools {
   display: flex;
-  flex: 1 0 auto;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
+  margin-inline-start: auto;
 }
 
 .icon-button {
@@ -139,6 +139,10 @@ h1:focus {
   height: 2.75rem;
   border-radius: 6px;
   color: inherit;
+}
+
+.icon-button:focus-visible {
+  outline-offset: -5px;
 }
 
 .units {

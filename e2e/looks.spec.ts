@@ -1,7 +1,7 @@
 import { DISTANCES, UNIT_IDS, UNITS } from '../src/lib/pace'
 import { ALL, expect, test, type App } from './app'
 
-/** Anything on screen that is cut off, on top of something else, or off the page. */
+/** Anything on screen that is cut off, on top of something else, out of line, or off the page. */
 const faults = (app: App, openRows: boolean) =>
   app.page.evaluate(async (openRows) => {
     const found = new Set<string>()
@@ -16,6 +16,10 @@ const faults = (app: App, openRows: boolean) =>
     for (const button of document.querySelectorAll('header button, .jump button, nav button')) check(button.scrollWidth <= button.clientWidth, 'label cut off', button)
     const [title, tools] = [...document.querySelector('header')!.children].map((e) => e.getBoundingClientRect())
     check(title!.right <= tools!.left + 1 || title!.bottom <= tools!.top + 1, 'the title runs into the units')
+    // However long the title is, so they do not move from one distance to the next.
+    const [units, settings, paces] = ['.units', 'header a', '.pace'].map((e) => document.querySelector(e)!.getBoundingClientRect())
+    check(Math.abs(units!.right - settings!.left) <= 0.5, 'the units are not beside the settings button')
+    check(Math.abs(units!.right - paces!.right) <= 0.5, 'the units do not end in line with the paces')
     for (const row of document.querySelectorAll('.row')) {
       const [finish, pace, chevron] = [...row.children]
       const text = document.createRange()

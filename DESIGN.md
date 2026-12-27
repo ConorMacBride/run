@@ -228,13 +228,13 @@ One family does everything. Hierarchy comes from size, weight and width. Figures
 The app fills the screen height and only the lanes scroll. From top to bottom: title with unit switch and settings, column labels, lanes, jump strip, distance tabs. The two controls used most sit at the bottom, within reach of a thumb.
 
 - **Gutter:** 1.25rem on both sides. Lanes and lines run the full width, and their text sits inside the gutter.
-- **Pace column:** column labels and goal line text stop 2rem short of the right gutter, so they line up with the paces and not the chevrons.
+- **Pace column:** the unit switch, column labels and goal line text end 2rem short of the right gutter, so they line up with the paces and not the chevrons. The unit switch stays there however long the title is.
 - **Row heights:** 2.875rem for lanes and tabs, at least 2rem for goal lines, which grow if their text wraps, 2.75rem for jump buttons and icon buttons, 3.5rem for settings rows.
-- **Gaps:** 0.25rem between tabs, 0.375rem between jump buttons, 0.5rem in the header, but 0.25rem before the settings icon.
+- **Gaps:** 0.25rem between tabs, 0.375rem between jump buttons, 0.5rem in the header, but none before the settings icon, which has space of its own.
 - **Wide screens:** one centred column, at most 34rem. From 36rem wide it gets a 2px line down each side.
 - **Phone on its side** (at least 36rem wide and at most 30rem high): the jump strip and tabs share one line, and the column can grow to 60rem.
 - **Mouse:** tabs sit in a grid of equal columns, at least 6rem wide, so all of them show, and the jump strip shows a thin scrollbar.
-- **Narrow phones and large text:** the title wraps to two lines first, then the unit switch and settings move below it together. In the details, a second figure that does not fit goes under the first.
+- **Narrow phones and large text:** the title wraps to two lines first, then the unit switch and settings move below it together, still at the right. In the details, a second figure that does not fit goes under the first.
 - **Phone edges:** safe-area insets are added on all sides.
 - **Home screen app:** the header is sticky with a solid `ground` background. Without that, iOS blurs the top of it under the status bar.
 
@@ -254,7 +254,7 @@ Line weight carries meaning: 4px for a goal line, 2px for lane lines, control bo
 
 ## Components
 
-Focus is a 3px ink outline, 2px outside the control. In lanes, jump buttons and tabs it moves 5px inside, so neighbours and scrolling edges do not cut it off. On a filled lane or tab it takes the fill's text colour. Hover styles apply only on devices that can hover.
+Focus is a 3px ink outline, 2px outside the control. In lanes, jump buttons, tabs and icon buttons it moves 5px inside, so neighbours and scrolling edges do not cut it off. On a filled lane or tab it takes the fill's text colour. Hover styles apply only on devices that can hover.
 
 ### Lanes
 
