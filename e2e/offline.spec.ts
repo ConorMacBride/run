@@ -35,6 +35,8 @@ const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((hidden) => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') })
+    // A closing page is always out of sight. If one looks for a new version, WebKit does not look for any after that.
+    addEventListener('pagehide', () => (hidden = true))
     document.dispatchEvent(new Event('visibilitychange'))
   }, hidden)
 
@@ -304,6 +306,50 @@ test.describe('a new version', () => {
       await runs(page, release)
     }
     expect(await page.evaluate(() => [history.state, location.hash])).toEqual([null, ''])
+  })
+
+  test.describe('whose page is out before its sw.js', () => {
+    test('leaves the app as it was, and then appears', async ({ app, page, site }) => {
+      await install(app)
+      const before = await openRow(app)
+      site.live = 'v2'
+      site.copies = 'v1'
+      const count = countLoads(page)
+      await page.reload()
+      expect(await lookForUpdate(page)).toBeUndefined()
+      await page.waitForTimeout(500)
+      expect(count.loads).toBe(1)
+      await runs(page, 'v1')
+      expectSamePlace(await app.view(), before)
+      site.copies = null
+      await page.reload()
+      await runs(page, 'v2')
+      await app.ready()
+      expectSamePlace(await app.view(), before)
+    })
+
+    // What gets saved is then older than the page, which cannot tell, only that they are not the same.
+    test('on a first visit, refreshes once and no more, and then appears', async ({ app, page, site }) => {
+      site.live = 'v2'
+      site.copies = 'v1'
+      const count = countLoads(page)
+      await page.goto(site.url, { waitUntil: 'commit' })
+      await runs(page, 'v1')
+      await app.ready()
+      const before = await openRow(app)
+      expect(await lookForUpdate(page)).toBeUndefined()
+      // Out of sight is when it would refresh again.
+      await setHidden(page, true)
+      await setHidden(page, false)
+      await page.waitForTimeout(500)
+      expect(count.loads).toBeLessThanOrEqual(2)
+      expectSamePlace(await app.view(), before)
+      site.copies = null
+      await page.reload()
+      await runs(page, 'v2')
+      await app.ready()
+      expectSamePlace(await app.view(), before)
+    })
   })
 })
 
