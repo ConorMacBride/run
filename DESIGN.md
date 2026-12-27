@@ -230,7 +230,7 @@ The app fills the screen height and only the lanes scroll. From top to bottom: t
 - **Gutter:** 1.25rem on both sides. Lanes and lines run the full width, and their text sits inside the gutter.
 - **Pace column:** column labels and goal line text stop 2rem short of the right gutter, so they line up with the paces and not the chevrons.
 - **Row heights:** 2.875rem for lanes and tabs, at least 2rem for goal lines, which grow if their text wraps, 2.75rem for jump buttons and icon buttons, 3.5rem for settings rows.
-- **Gaps:** 0.25rem between tabs, 0.375rem between jump buttons, 0.5rem in the header.
+- **Gaps:** 0.25rem between tabs, 0.375rem between jump buttons, 0.5rem in the header, but 0.25rem before the settings icon.
 - **Wide screens:** one centred column, at most 34rem. From 36rem wide it gets a 2px line down each side.
 - **Phone on its side** (at least 36rem wide and at most 30rem high): the jump strip and tabs share one line, and the column can grow to 60rem.
 - **Mouse:** tabs sit in a grid of equal columns, at least 6rem wide, so all of them show, and the jump strip shows a thin scrollbar.
@@ -239,6 +239,8 @@ The app fills the screen height and only the lanes scroll. From top to bottom: t
 - **Home screen app:** the header is sticky with a solid `ground` background. Without that, iOS blurs the top of it under the status bar.
 
 A jump puts the goal line 40% of the way down the lanes. Opening a lane holds it still while another one closes, then scrolls only as far as needed to show the details.
+
+When the lanes change, because of a new unit, a phone turned on its side or a refresh, one thing stays in place: the goal line last jumped to; or, once the user has moved, the open lane if it is on screen; or else the lane 40% of the way down.
 
 ## Elevation & Depth
 
@@ -277,7 +279,7 @@ An outlined button with an icon, at the end of the details. It opens the phone's
 
 ### Jump strip
 
-A sideways-scrolling row of round finish times in outlined buttons (at least 3.75rem wide). The current one has a red border and red text, with no fill. It is the last time jumped to, or while scrolling, the goal line nearest the jump position. The strip keeps it centred.
+A sideways-scrolling row of round finish times in outlined buttons (at least 3.75rem wide). The current one has a red border and red text, with no fill. It is the last time jumped to or, once the user has moved, the one closest to the finish time 40% of the way down the lanes. The strip keeps it centred.
 
 ### Distance tabs
 
@@ -285,7 +287,7 @@ Text buttons in soft ink. The current tab is filled with ink. If more tabs lie p
 
 ### Unit switch
 
-Four joined buttons inside a 2px ink border, with the pressed one filled with ink: /km, /mi, km/h, mph. The column label below gives the unit in words.
+Four joined buttons, each at least 2.25rem wide, inside a 2px ink border, with the pressed one filled with ink: /km, /mi, km/h, mph. The column label below gives the unit in words.
 
 ### App icon
 
@@ -309,7 +311,8 @@ Full-width rows with 2px lines, like the lanes. The whole row toggles its switch
 - Needed and estimated paces round down to a tenth, and speeds up to the next 0.01, so running the figure shown meets the time.
 - Treadmill settings round up to the next 0.1.
 - Paces and speeds in the lanes are exact, as each lane is a whole second or 0.1.
-- Exact figures are given to 0.01 sec.
+- Exact finish times and paces are given to 0.01 sec. They round up too, so the time in the lane always follows from the exact one, and the pace per mile is the same as the time for 1 mile.
+- Exact speeds are given to the nearest 0.01.
 
 **The Say How It's Rounded Rule.** Each rounded figure is explained beside it or in the same view: in the column label, on the goal line or in the note below the figures.
 

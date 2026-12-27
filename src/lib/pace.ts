@@ -62,8 +62,13 @@ export const DISTANCES: readonly Distance[] = [
 
 export const distanceById = (id: DistanceId) => DISTANCES.find((d) => d.id === id)!
 
-/** Whole hundredths of a second, which also clears floating point dust. */
-const hundredths = (seconds: number) => Math.round(seconds * 100)
+/**
+ * Floating point leaves specks such as 1490.0000000000002, which must not round up to 1491. This is
+ * far bigger than those, and far smaller than the least that any row is really over by.
+ */
+const DUST = 1e-7
+const ceil = (x: number) => Math.ceil(x - DUST)
+const floor = (x: number) => Math.floor(x + DUST)
 
 /** Exact finish time, in seconds, for a row's pace or speed held over a distance. */
 export const finishTime = ({ unit, value }: Spot, km: number) =>
@@ -73,14 +78,14 @@ export const finishTime = ({ unit, value }: Spot, km: number) =>
 export const inUnit = (secondsPerKm: number, unit: Unit) =>
   UNITS[unit].speed ? 3600 / (secondsPerKm * UNITS[unit].km) : secondsPerKm * UNITS[unit].km
 
-/** Finish times round up to the next whole second, as official road results do. */
-export const roundUp = (seconds: number) => Math.ceil(hundredths(seconds) / 100)
+/** Finish times round up to the next whole second, however little they are over, as official road results do. */
+export const roundUp = ceil
 
 /** Paces you need round down to a tenth, so running the pace shown always meets the time. */
-export const roundDownTenth = (seconds: number) => Math.floor(seconds * 10 + 1e-6) / 10
+export const roundDownTenth = (seconds: number) => floor(seconds * 10) / 10
 
 /** Speeds you need round up instead, for the same reason. */
-export const roundUpSpeed = (speed: number, places: 1 | 2) => Math.ceil(speed * 10 ** places - 1e-6) / 10 ** places
+export const roundUpSpeed = (speed: number, places: 1 | 2) => ceil(speed * 10 ** places) / 10 ** places
 
 /** Riegel's formula: the time worth the same as `seconds` over `fromKm`, raced over `toKm`. */
 export const riegel = (seconds: number, fromKm: number, toKm: number) => seconds * (toKm / fromKm) ** 1.06
@@ -96,10 +101,13 @@ export function clock(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
 }
 
-/** 6287.055 -> ["1:44:47", ".06"] */
-export function exactParts(seconds: number): [whole: string, fraction: string] {
-  const h = hundredths(seconds)
-  return [clock(Math.floor(h / 100)), `.${String(h % 100).padStart(2, '0')}`]
+/** Text split so that the decimals can be dimmed. */
+type Parts = [whole: string, fraction: string]
+
+/** 6287.055 -> ["1:44:47", ".06"]. It rounds up as the table does, so the table always follows from it. */
+export function exactFinish(seconds: number): Parts {
+  const hundredths = ceil(seconds * 100)
+  return [clock(hundredths / 100), `.${String(hundredths % 100).padStart(2, '0')}`]
 }
 
 /** 298.614 -> "4:58.6" */
@@ -119,10 +127,10 @@ export function goalLabel(seconds: number, distance: Distance): string {
 /** A row's own figure, which is exact: "4:58" or "12.9". */
 export const rowLabel = ({ unit, value }: Spot) => (UNITS[unit].speed ? (value / 10).toFixed(1) : clock(value))
 
-/** A pace or speed to 0.01, split so the decimals can be dimmed. */
-export function exactRate(secondsPerKm: number, unit: Unit): [whole: string, fraction: string] {
+/** A pace or speed to 0.01. A pace is the finish time for 1 km or 1 mile, so it rounds the same way. */
+export function exactRate(secondsPerKm: number, unit: Unit): Parts {
   const rate = inUnit(secondsPerKm, unit)
-  if (!UNITS[unit].speed) return exactParts(rate)
+  if (!UNITS[unit].speed) return exactFinish(rate)
   const [whole, fraction] = rate.toFixed(2).split('.')
   return [whole!, `.${fraction}`]
 }
@@ -154,10 +162,10 @@ export function rowRange(distance: Distance, unit: Unit): { first: number; last:
   const { km, speed } = UNITS[unit]
   if (speed) {
     const tenths = (seconds: number) => (36000 * distance.km) / (seconds * km)
-    return { first: Math.ceil(tenths(distance.from) - 1e-6), last: Math.floor(tenths(distance.to) + 1e-6) }
+    return { first: ceil(tenths(distance.from)), last: floor(tenths(distance.to)) }
   }
   const pace = (seconds: number) => (seconds * km) / distance.km
-  return { first: Math.floor(pace(distance.from) + 1e-6), last: Math.ceil(pace(distance.to) - 1e-6) }
+  return { first: floor(pace(distance.from)), last: ceil(pace(distance.to)) }
 }
 
 export function buildRows(distance: Distance, unit: Unit): Row[] {

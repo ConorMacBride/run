@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Chart, type ChartHandle, type Position } from './components/Chart'
+import { Chart, type Position } from './components/Chart'
 import { Chevron, Sliders } from './components/icons'
 import { Settings } from './components/Settings'
+import { useCentred } from './components/useCentred'
 import { followLink, parseLink } from './lib/link'
 import { DISTANCES, distanceById, nearestRow, UNIT_IDS, UNITS, type DistanceId } from './lib/pace'
 import { load, nearestEnabled, save, type Anchor, type Place, type Saved } from './lib/store'
@@ -51,7 +52,6 @@ export function App() {
   // Scroll positions change on every frame, so they live outside React state.
   // A distance is only in here once you have moved in it.
   const anchors = useRef<Partial<Record<DistanceId, Anchor>>>({})
-  const chart = useRef<ChartHandle>(null)
   const latest = useRef(saved)
   const timer = useRef(0)
 
@@ -108,16 +108,18 @@ export function App() {
     return () => removeEventListener('hashchange', arrive)
   }, [])
 
-  const onAnchor = useCallback((at: Position) => {
-    anchors.current[latest.current.distance] = { unit: latest.current.unit, ...at }
-    clearTimeout(timer.current)
-    timer.current = window.setTimeout(store, 200)
-  }, [store])
   const place = places[distance.id] ?? NOWHERE
   const open = place.open && nearestRow(place.open, unit, distance)
-  const getAnchor = () => {
+  const onAnchor = (at: Position) => {
+    // The open row keeps the unit it was picked in, so it is still that row after switching back.
+    const spot = at.value === open ? place.open! : { unit, value: at.value }
+    anchors.current[distance.id] = { ...at, ...spot }
+    clearTimeout(timer.current)
+    timer.current = window.setTimeout(store, 200)
+  }
+  const getAnchor = (): Position | null => {
     const anchor = anchors.current[distance.id] ?? place.anchor
-    return anchor && { value: nearestRow(anchor, unit, distance), y: anchor.y }
+    return anchor && { ...anchor, value: nearestRow(anchor, unit, distance) }
   }
 
   const onOpen = useCallback((value: number | null) => {
@@ -126,16 +128,6 @@ export function App() {
       return { ...s, places: { ...s.places, [s.distance]: { ...(s.places[s.distance] ?? NOWHERE), open: spot } } }
     })
   }, [])
-
-  /** Changes the table, first noting which row to hold still when this one is next shown. */
-  const show = (change: Partial<Pick<Saved, 'unit' | 'distance'>>) => {
-    const at = chart.current?.capture()
-    if (at) {
-      const spot = at.value === open && place.open ? place.open : { unit, value: at.value }
-      anchors.current[distance.id] = { ...spot, y: at.y }
-    }
-    setSaved({ ...saved, ...change })
-  }
 
   const toggleDistance = (id: DistanceId) => {
     const next = DISTANCES.map((d) => d.id).filter((d) => (d === id ? !enabled.includes(d) : enabled.includes(d)))
@@ -167,7 +159,7 @@ export function App() {
                 key={u}
                 aria-pressed={u === unit}
                 aria-label={UNITS[u].speed ? undefined : `min${UNITS[u].label}`}
-                onClick={() => show({ unit: u })}
+                onClick={() => setSaved({ ...saved, unit: u })}
               >
                 {UNITS[u].label}
               </button>
@@ -180,7 +172,6 @@ export function App() {
       </header>
       <Chart
         key={arrivals}
-        ref={chart}
         distance={distance}
         unit={unit}
         others={others}
@@ -193,7 +184,7 @@ export function App() {
         <DistanceTabs
           enabled={enabled}
           current={distance.id}
-          onSelect={(id) => show({ distance: id })}
+          onSelect={(id) => setSaved({ ...saved, distance: id })}
         />
       )}
     </div>
@@ -210,11 +201,7 @@ function DistanceTabs({ enabled, current, onSelect }: TabsProps) {
   const nav = useRef<HTMLElement>(null)
   const [more, setMore] = useState({ before: false, after: false })
 
-  useLayoutEffect(() => {
-    const el = nav.current!
-    const tab = el.querySelector<HTMLElement>('[aria-current]')
-    if (tab) el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2
-  }, [current])
+  useCentred(nav, [current])
 
   // Marks whichever edge has more tabs beyond it.
   useLayoutEffect(() => {

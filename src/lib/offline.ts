@@ -17,19 +17,22 @@ export function keepOffline() {
   if (justReloaded) history.replaceState(null, '')
   const goodMoment = () => document.hidden || !(touched || justReloaded)
 
-  // The first worker only saves the version already on screen. Later ones bring a new version.
-  let saved = workers.controller !== null
-  let replaced = false
+  let old = false
   const reload = () => {
-    if (!replaced || !goodMoment()) return
+    if (!old || !goodMoment()) return
     history.replaceState({ newVersion: true }, '')
     location.reload()
   }
-  workers.addEventListener('controllerchange', () => {
-    replaced = saved
-    saved = true
+  // The worker answers only if this page's script is not from its own version. Asking at the start matters
+  // too: on a refresh, the browser can open the old page and change workers before any of this runs.
+  // After a forced refresh there is no worker to ask, which is right: that page is newer than what is saved.
+  const ask = () => workers.controller?.postMessage(import.meta.url)
+  workers.addEventListener('message', () => {
+    old = true
     reload()
   })
+  workers.addEventListener('controllerchange', ask)
+  ask()
 
   workers
     .register('./sw.js', { updateViaCache: 'none' })
@@ -40,7 +43,12 @@ export function keepOffline() {
       registration.addEventListener('updatefound', () => {
         registration.installing?.addEventListener('statechange', takeOver)
       })
+      let closing = false
+      addEventListener('pagehide', () => (closing = true))
       document.addEventListener('visibilitychange', () => {
+        // A closing page goes out of sight too. It leaves this to the next one, as Chrome can ignore both if both ask.
+        if (closing && document.hidden) return
+        closing = false
         takeOver()
         reload()
         // Fails without a connection, which is fine: the saved copy carries on.

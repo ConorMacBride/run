@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Vite, React and TypeScript, built as a static single-page app with no backend. All pace calculations run in the browser. Every push to `main` publishes it to https://run.macbride.me with GitHub Pages.
+Vite, React and TypeScript, built as a static single-page app with no backend. All pace calculations run in the browser. Every push to `main` runs all the tests and, if they pass, publishes it to https://run.macbride.me with GitHub Pages.
 
 ## Users
 
@@ -41,6 +41,7 @@ Confirmed:
 - Rounding must be obvious, and the exact decimal figures must be viewable.
 - The unit switches between min/km, min/mile, km/h and mph, one at a time. An opened row shows its exact pace and speed in all four, and the treadmill setting that makes the time.
 - The app remembers the distance, unit, open row and scroll position between visits. Switching unit and back always returns to the same row, even after closing the app.
+- What the user is looking at stays on screen when the unit, the distances, the size of the screen or the version of the app changes.
 - An opened row can be shared as a link that opens the app on that exact row.
 - It can be added to a phone's home screen and works without a connection. It opens from a saved copy, updates itself when there is a connection, and never reloads while in use.
 - Light and dark modes are both fully supported and follow the device. There is no switch in the app.

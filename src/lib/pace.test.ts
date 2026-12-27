@@ -5,7 +5,7 @@ import {
   clockTenth,
   distanceById,
   DISTANCES,
-  exactParts,
+  exactFinish,
   exactRate,
   finishTime,
   goalLabel,
@@ -21,6 +21,7 @@ import {
   rowRange,
   UNIT_IDS,
   UNITS,
+  type DistanceId,
   type Unit,
 } from './pace'
 
@@ -31,7 +32,7 @@ const at = (value: number, unit: Unit = 'km') => ({ unit, value })
 describe('rounding', () => {
   it('rounds finish times up to the next second', () => {
     const exact = finishTime(at(298), half.km)
-    expect(exactParts(exact).join('')).toBe('1:44:47.06')
+    expect(exactFinish(exact).join('')).toBe('1:44:47.06')
     expect(clock(roundUp(exact))).toBe('1:44:48')
   })
 
@@ -41,9 +42,19 @@ describe('rounding', () => {
     expect(roundUp(finishTime(at(421, 'mi'), distanceById('1mi').km))).toBe(421)
   })
 
+  it('rounds up even when a time is only thousandths over', () => {
+    // 5:43 per km for a mile is 9:12.004992, which used to show as 9:12 "with nothing to round".
+    const mile = finishTime(at(343), distanceById('1mi').km)
+    expect(clock(roundUp(mile))).toBe('9:13')
+    expect(exactFinish(mile).join('')).toBe('9:12.01')
+    // 8:00 per mile for a marathon is 3:29:45.0036. Many charts say 3:29:45.
+    expect(clock(roundUp(finishTime(at(480, 'mi'), marathon.km)))).toBe('3:29:46')
+  })
+
   it('carries hundredths into the next second', () => {
-    expect(exactParts(59.999)).toEqual(['1:00', '.00'])
-    expect(exactParts(3599.996)).toEqual(['1:00:00', '.00'])
+    expect(exactFinish(59.999)).toEqual(['1:00', '.00'])
+    expect(exactFinish(3599.996)).toEqual(['1:00:00', '.00'])
+    expect(exactRate(299.996, 'km')).toEqual(['5:00', '.00'])
   })
 
   it('rounds needed paces down to a tenth', () => {
@@ -65,7 +76,12 @@ describe('rounding', () => {
   it('shows exact speeds to a hundredth, rounded to the nearest', () => {
     expect(exactRate(280, 'kmh').join('')).toBe('12.86')
     expect(exactRate(280, 'mph').join('')).toBe('7.99')
-    expect(exactRate(280, 'mi').join('')).toBe('7:30.62')
+  })
+
+  it('rounds exact paces up to a hundredth, as they are times too', () => {
+    // 4:58 per km is 7:59.5845 per mile.
+    expect(exactRate(298, 'mi').join('')).toBe('7:59.59')
+    expect(exactRate(298, 'km').join('')).toBe('4:58.00')
   })
 
   it('a treadmill setting always meets the time, without going up more than it must', () => {
@@ -101,6 +117,27 @@ describe('rows', () => {
         rows.forEach((r, i) => expect(r.value).toBe(rows[0]!.value + i * step))
         rows.slice(1).forEach((r, i) => expect(r.shown).toBeGreaterThan(rows[i]!.shown))
         expect([rows[0]!.value, rows.at(-1)!.value]).toEqual(Object.values(rowRange(d, unit)))
+      }
+  })
+
+  it('marks the agreed round times', () => {
+    const agreed: Record<DistanceId, string> = {
+      '1mi': '4:45, 5:00 to 13:45, 37 in all',
+      '3k': '9:00, 9:30 to 25:30, 34 in all',
+      '5k': '15:00, 16:00 to 40:00, 26 in all',
+      '10k': '30:00, 32:00 to 1:20:00, 26 in all',
+      '15k': '44:00, 46:00 to 2:08:00, 43 in all',
+      '10mi': '48:00, 50:00 to 2:18:00, 46 in all',
+      half: '1:10:00, 1:15:00 to 3:00:00, 23 in all',
+      marathon: '2:30:00, 2:40:00 to 6:00:00, 22 in all',
+      '50k': '2:30:00, 2:40:00 to 7:10:00, 29 in all',
+    }
+    for (const d of DISTANCES)
+      for (const unit of UNIT_IDS) {
+        const times = buildRows(d, unit).flatMap((r) => r.goals)
+        const [first, second, last] = [times[0]!, times[1]!, times.at(-1)!].map(clock)
+        expect(`${first}, ${second} to ${last}, ${times.length} in all`, `${d.name} in ${unit}`).toBe(agreed[d.id])
+        expect(times).toEqual([...new Set(times)].sort((a, b) => a - b))
       }
   })
 
@@ -148,7 +185,29 @@ describe('rows', () => {
   })
 })
 
+describe('answers every runner knows', () => {
+  it.each([
+    // finish, distance, per km, per mile, km/h, mph
+    ['3:00:00', 'marathon', '4:15.9', '6:51.9', '14.07', '8.74'],
+    ['4:00:00', 'marathon', '5:41.2', '9:09.2', '10.55', '6.56'],
+    ['2:00:00', 'half', '5:41.2', '9:09.2', '10.55', '6.56'],
+    ['1:30:00', 'half', '4:15.9', '6:51.9', '14.07', '8.74'],
+    ['40:00', '10k', '4:00.0', '6:26.2', '15.00', '9.33'],
+    ['20:00', '5k', '4:00.0', '6:26.2', '15.00', '9.33'],
+    ['8:00', '1mi', '4:58.2', '8:00.0', '12.08', '7.50'],
+  ] as const)('%s for the %s', (finish, id, ...needed) => {
+    const seconds = finish.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+    expect(UNIT_IDS.map((unit) => neededRate(seconds / distanceById(id).km, unit))).toEqual(needed)
+  })
+})
+
 describe('PB estimates', () => {
+  it('matches the usual tables for a 20:00 5K', () => {
+    // The marathon is 3:11:49.3, so tables that round to the nearest second say 3:11:49.
+    const worth = (id: DistanceId) => clock(roundUp(riegel(1200, 5, distanceById(id).km)))
+    expect([worth('10k'), worth('half'), worth('marathon')]).toEqual(['41:42', '1:32:01', '3:11:50'])
+  })
+
   it('matches Riegel worked by hand', () => {
     const t = finishTime(at(298), half.km)
     expect(clock(roundUp(riegel(t, half.km, 5)))).toBe('22:47')

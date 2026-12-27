@@ -1,8 +1,12 @@
 import { DISTANCES, distanceById, isListed, UNITS, type DistanceId, type Spot, type Unit } from './pace'
 
-/** A row and how far its top edge sits below the top of the table, in pixels. */
+/** Where a table was left: a row, and how far its top edge sat below the top of the table, in pixels. */
 export interface Anchor extends Spot {
   y: number
+  /** Height of the table then, as turning the phone changes it. */
+  height?: number
+  /** The round time jumped to, if you had not moved since. It then counts for more than the row. */
+  goal?: number
 }
 
 /**
@@ -31,6 +35,7 @@ export const DEFAULTS: Saved = {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+const isNumber = (v: unknown): v is number => typeof v === 'number' && isFinite(v)
 
 /** Reads whatever was stored, keeping only what still makes sense. */
 export function parseSaved(raw: string | null): Saved {
@@ -61,8 +66,9 @@ export function parseSaved(raw: string | null): Saved {
         return isListed({ unit: u, value }, d) ? { unit: u, value } : null
       }
       const at = spot(place.anchor)
-      const y = isObject(place.anchor) ? place.anchor.y : null
-      places[d.id] = { open: spot(place.open), anchor: at && typeof y === 'number' && isFinite(y) ? { ...at, y } : null }
+      const { y, height, goal } = isObject(place.anchor) ? place.anchor : {}
+      const anchor = at && isNumber(y) ? { ...at, y, ...(isNumber(height) && { height }), ...(isNumber(goal) && { goal }) } : null
+      places[d.id] = { open: spot(place.open), anchor }
     }
   }
   return { distance, unit, enabled, places }

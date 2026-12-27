@@ -23,8 +23,8 @@ export function ShareRow({ distance, spot, shown }: Props) {
         // One piece of text. Given a separate url, iOS copies two items and many apps paste only the first.
         return await navigator.share({ text: `${words}\n${url}` })
       } catch (error) {
-        // Closing the share sheet is not a failure.
-        if (error instanceof DOMException && error.name === 'AbortError') return
+        // Closing the share sheet is not a failure, and nor is a second tap while it opens.
+        if (error instanceof DOMException && ['AbortError', 'InvalidStateError'].includes(error.name)) return
       }
     }
     try {

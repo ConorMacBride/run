@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   clock,
-  exactParts,
+  exactFinish,
   exactRate,
   finishTime,
   inUnit,
@@ -43,7 +43,7 @@ export function RowDetails({ id, value, unit, distance, others }: Props) {
   const secondsPerKm = finishTime(spot, 1)
   const finish = finishTime(spot, distance.km)
   const shown = clock(roundUp(finish))
-  const alreadyWhole = exactParts(finish)[1] === '.00'
+  const alreadyWhole = exactFinish(finish)[1] === '.00'
   const { km, speed, label } = UNITS[unit]
 
   // The unit on screen comes first, then the same measure in the other one.
@@ -73,7 +73,7 @@ export function RowDetails({ id, value, unit, distance, others }: Props) {
       <dl>
         <Figures name="Exact finish">
           <dd>
-            <Exact parts={exactParts(finish)} />
+            <Exact parts={exactFinish(finish)} />
             <span className="per" />
           </dd>
         </Figures>
@@ -106,7 +106,7 @@ export function RowDetails({ id, value, unit, distance, others }: Props) {
                 <tr key={d.id}>
                   <th scope="row">{d.name}</th>
                   <td>
-                    <Exact parts={exactParts(finishTime(spot, d.km))} />
+                    <Exact parts={exactFinish(finishTime(spot, d.km))} />
                   </td>
                   <td>
                     {clock(roundUp(seconds))}
@@ -126,7 +126,8 @@ export function RowDetails({ id, value, unit, distance, others }: Props) {
           </p>
         </>
       )}
-      <ShareRow distance={distance} spot={spot} shown={shown} />
+      {/* The key clears "Link copied" when this turns into another distance's row. */}
+      <ShareRow key={`${distance.id} ${unit}`} distance={distance} spot={spot} shown={shown} />
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { followLink, linkHash, parseLink } from './link'
-import { buildRows, DISTANCES, UNIT_IDS } from './pace'
+import { buildRows, DISTANCES, distanceById, isListed, UNIT_IDS } from './pace'
 import { DEFAULTS, parseSaved, type Saved } from './store'
+import { random } from './testing/random'
 
 describe('links to a row', () => {
   it('read like the table', () => {
@@ -28,6 +29,23 @@ describe('links to a row', () => {
     '#half/12.9/km', '#half/4:78/km', '#half/1:00/km', '#half/99.9/kmh', '#half/12.95/kmh', '#half/%E0%A4%A/km',
   ])('ignore anything else: %s', (hash) => {
     expect(parseLink(hash)).toBeNull()
+  })
+
+  it('give a real row or nothing, however mangled', () => {
+    const { next, pick } = random(2)
+    let followed = 0
+    for (let i = 0; i < 20_000; i++) {
+      const d = pick(DISTANCES)
+      const unit = pick(UNIT_IDS)
+      const text = [...linkHash({ distance: d.id, unit, value: pick(buildRows(d, unit)).value })]
+      for (let n = Math.floor(next() * 3); n > 0; n--) text.splice(Math.floor(next() * text.length), pick([0, 1]), pick([...'0123456789:./#%kmhi ', '%2F', '%3A']))
+      const link = parseLink(text.join(''))
+      if (!link) continue
+      followed++
+      expect(isListed(link, distanceById(link.distance)), text.join('')).toBe(true)
+      expect(parseLink(linkHash(link)), text.join('')).toEqual(link)
+    }
+    expect(followed).toBeGreaterThan(5000)
   })
 
   it('turn on their distance and leave the rest alone', () => {
